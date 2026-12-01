@@ -7,14 +7,39 @@
   const NS = "http://www.w3.org/2000/svg";
   const COLORS = ["#e23b3b", "#2f7ff0", "#f2c230", "#2fbf71"];
   const NAMES = ["الاحمر", "الازرق", "الاصفر", "الاخضر"];
-  const R = 88, TRACK = 72;
+  const TRACK = 72;
   const POS = ["bottom", "right", "top", "left"];
   let sel = null, lastMove = null;
 
   const youSeat = () => A.you();
-  const relOf = (sq) => (sq - 18 * youSeat() + 720) % TRACK;
-  const ang = (rel) => Math.PI / 2 - (rel / TRACK) * 2 * Math.PI;
-  const at = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
+  // The board as in a real one: a black disc, a cross of four arms (two columns of holes per arm, the safe lane down
+  // the middle), curved rows joining the arms, home holes in the corners, a light circle in the middle for cards.
+  // Track square 18·p + k: k 0–3 down arm p's start column, 4–12 the curve to arm p+1, 13–16 up its other column,
+  // 17 the tip of arm p+1 (the square before that player's lane and start).
+  const W = 13, COL = [96, 82, 68, 54], LANE_R = [86, 72, 58, 44], TIP = 99;
+  const axis = (q) => Math.PI / 2 - (Math.PI / 2) * (((q - youSeat()) % 4 + 4) % 4);
+  const vec = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
+  const add = (u, v, k) => [u[0] + v[0] * k, u[1] + v[1] * k];
+  function armPoint(q, r, side) {                                     // side +1: toward the next arm, -1: back
+    const a = axis(q), d = vec(a, 1), n = vec(a - Math.PI / 2, 1);
+    return add(vec(a, r), n, side * W);
+  }
+  function trackXY(sq) {
+    const p = Math.floor(sq / 18), k = sq % 18, q = (p + 1) % 4;
+    if (k <= 3) return armPoint(p, COL[k], 1);
+    if (k <= 12) {
+      const P1 = armPoint(p, COL[3], 1), P2 = armPoint(q, COL[3], -1);
+      const r = Math.hypot(P1[0], P1[1]);
+      let t1 = Math.atan2(P1[1], P1[0]), t2 = Math.atan2(P2[1], P2[0]);
+      while (t2 > t1) t2 -= 2 * Math.PI;
+      while (t2 < t1 - 2 * Math.PI) t2 += 2 * Math.PI;
+      const f = (k - 3) / 10, t = t1 + (t2 - t1) * f;
+      const rr = r + 14 * Math.sin(Math.PI * f);                     // the curve bows out, room for every hole
+      return [Math.cos(t) * rr, Math.sin(t) * rr];
+    }
+    if (k <= 16) return armPoint(q, COL[3 - (k - 13)], -1);
+    return vec(axis(q), TIP);
+  }
   function svg(tag, attrs, parent) {
     const e = document.createElementNS(NS, tag);
     for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -22,40 +47,44 @@
     return e;
   }
   function holeXY(o, r, i) {
-    if (r < 0) {                                                       // home: a 2 × 2 nest beside his start
-      const base = ang(relOf(18 * o) + 9);
-      const [cx, cy] = at(base, 56);
-      return [cx + (i % 2 ? 5 : -5), cy + (i < 2 ? -5 : 5)];
+    if (r < 0) {                                                       // home: a 2 × 2 nest in his corner
+      const [cx, cy] = vec(axis(o) - Math.PI / 4, 93);
+      return [cx + (i % 2 ? 5.5 : -5.5), cy + (i < 2 ? -5.5 : 5.5)];
     }
-    if (r >= TRACK) {                                                  // his lane: a spoke inward
-      const a = ang(relOf(18 * o) - 0.5);
-      return at(a, R - 14 - (r - TRACK) * 11);
-    }
-    return at(ang(relOf((18 * o + r) % TRACK)), R);
+    if (r >= TRACK) return vec(axis(o), LANE_R[r - TRACK]);           // his lane: down the middle of his arm
+    return trackXY((18 * o + r) % TRACK);
   }
 
   function drawBoard(st) {
     const b = $("board"); b.innerHTML = "";
     const defs = svg("defs", {}, b);
-    const g = svg("radialGradient", { id: "wood", cx: "40%", cy: "35%", r: "75%" }, defs);
-    svg("stop", { offset: "0", "stop-color": "#e2b07a" }, g);
-    svg("stop", { offset: ".55", "stop-color": "#b9783f" }, g);
-    svg("stop", { offset: "1", "stop-color": "#7a4620" }, g);
-    svg("rect", { x: -106, y: -106, width: 212, height: 212, rx: 26, class: "board-bg" }, b);
-    svg("circle", { cx: 0, cy: 0, r: R, class: "ring-line" }, b);
-    const t = svg("text", { x: 0, y: 0, class: "center-mark" }, b); t.textContent = "جاكارو";
+    const sheen = svg("radialGradient", { id: "sheen", cx: "35%", cy: "30%", r: "80%" }, defs);
+    svg("stop", { offset: "0", "stop-color": "#2b2b2f" }, sheen);
+    svg("stop", { offset: "1", "stop-color": "#070708" }, sheen);
+    const hole = svg("radialGradient", { id: "holeg", cx: "50%", cy: "40%", r: "60%" }, defs);
+    svg("stop", { offset: "0", "stop-color": "#e7d3ae" }, hole);
+    svg("stop", { offset: "1", "stop-color": "#b99a6c" }, hole);
+    for (let o = 0; o < 4; o++) {
+      const mg = svg("radialGradient", { id: `m${o}`, cx: "35%", cy: "30%", r: "70%" }, defs);
+      svg("stop", { offset: "0", "stop-color": "#ffffff", "stop-opacity": ".9" }, mg);
+      svg("stop", { offset: ".25", "stop-color": COLORS[o] }, mg);
+      svg("stop", { offset: "1", "stop-color": "#000", "stop-opacity": ".85" }, mg);
+    }
+    svg("circle", { cx: 0, cy: 0, r: 107, class: "board-bg" }, b);
+    svg("circle", { cx: 0, cy: 0, r: 33, class: "center-disc" }, b);
+    const t = svg("text", { x: 0, y: 0, class: "center-mark", id: "center-card" }, b); t.textContent = "جاكارو";
     for (let sq = 0; sq < TRACK; sq++) {
       const owner = sq % 18 === 0 ? sq / 18 : -1;
-      const [x, y] = at(ang(relOf(sq)), R);
-      const h = svg("circle", { cx: x, cy: y, r: owner >= 0 ? 4.6 : 3.4, class: `hole${owner >= 0 ? " start" : ""}` }, b);
+      const [x, y] = trackXY(sq);
+      const h = svg("circle", { cx: x, cy: y, r: 4.2, class: `hole${owner >= 0 ? " start" : ""}` }, b);
       if (owner >= 0) h.setAttribute("stroke", COLORS[owner]);
     }
     for (let o = 0; o < 4; o++) {
       for (let k = 0; k < 4; k++) {
         const [x, y] = holeXY(o, 72 + k, 0);
-        svg("circle", { cx: x, cy: y, r: 3.8, class: "lane-hole", stroke: COLORS[o] }, b);
+        svg("circle", { cx: x, cy: y, r: 4.6, class: "lane-hole", stroke: COLORS[o] }, b);
         const [hx, hy] = holeXY(o, -1, k);
-        svg("circle", { cx: hx, cy: hy, r: 3.4, class: "home-hole" }, b);
+        svg("circle", { cx: hx, cy: hy, r: 4.6, class: "home-hole" }, b);
       }
     }
   }
@@ -67,7 +96,7 @@
     for (let o = 0; o < 4; o++) {
       for (let i = 0; i < 4; i++) {
         const [x, y] = holeXY(o, G.pos[o][i], i);
-        const m = svg("circle", { cx: x, cy: y, r: 4.2, class: "marble", fill: COLORS[o] }, b);
+        const m = svg("circle", { cx: x, cy: y, r: 4.3, class: "marble", fill: `url(#m${o})` }, b);
         const key = `${o}:${i}`;
         if (can[key]) {
           m.classList.add("can");
@@ -148,6 +177,13 @@
     $("contract").textContent = !G ? "بانتظار اللاعبين" : myTurn ? (G.must_burn ? "ما عندك حركه • احرق ورقه" : (sel ? "اختار الكره" : "دورك • اختار ورقه")) : "";
     $("center-note").textContent = !G ? (st.you == null ? "اختار لونك ( الاحمر والاصفر فريق، الازرق والاخضر فريق )" : "بانتظار باقي اللاعبين…") : "";
     hand(st);
+    const cc = $("center-card");
+    if (cc) {                                                          // the last card played, in the middle
+      const c = G && G.last && G.last.card;
+      const suit = c ? C.SUITS[c.slice(-1)] : null;
+      cc.textContent = c ? `${c.slice(0, -1)}${suit[0]}` : "جاكارو";
+      cc.setAttribute("class", `center-mark${c ? " card" : ""}${suit && suit[2] ? " red" : ""}`);
+    }
     if (G && G.last && JSON.stringify(G.last) !== lastMove) {
       lastMove = JSON.stringify(G.last);
       const who = st.seats[G.last.seat];

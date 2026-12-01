@@ -160,9 +160,8 @@
     if (!animate(G) && !playing) drawPieces(G.pieces, null);
     const mine = G.turn === st.you && G.phase === "play";
     $("aim").hidden = !mine;
-    const team = G.turn % 2, color = team === 0 ? "الابيض" : "الاسود";
-    const q = G.queen === "covered" ? ` • الملكه لـ${A.teamName(G.queen_team)}` : G.queen === "pending" ? " • غطّ الملكه!" : "";
-    if (!aim) $("contract").textContent = `${mine ? "دورك" : "الدور"} • ${color} ${G.pocketed[team === 0 ? "w" : "b"]}/9${q}`;
+    const q = G.queen === "pending" ? " • سجّل بعد الملكه!" : "";
+    if (!aim) $("contract").textContent = `${mine ? "دورك" : "الدور"} • على اللوح ${G.on_board}${q}`;
     drawAim();
     if (G.last && G.last.note && G.last.note.length && G.anim && G.anim.id !== render._noted) {
       render._noted = G.anim.id; setTimeout(() => A.toast(G.last.note.join("\n"), 2200), 1200);
@@ -171,6 +170,7 @@
 
   A.start({
     render,
-    result: (L) => { if (L && L.board != null) A.toast(`${A.teamName(L.board)} فاز باللوح +${L.points}`, 3000); },
+    result: (L) => { if (L && L.stake) A.toast(`خلص اللوح • كل فريق حط ${L.stake}
+لين تخلص فلوس واحد`, 3200); },
   });
 })();

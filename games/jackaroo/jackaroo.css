@@ -1,16 +1,19 @@
-/* «جاكارو»: a polished wooden board, holes cut in it, glass marbles in four colours, the Sadu band above. */
+/* «جاكارو»: like the real board: a round black disc, holes cut through to light wood, a cross of four arms,
+   glass marbles in four colours, a light circle in the middle for the cards; the Sadu band above. */
 #board-wrap { position: relative; flex: 1; min-height: 300px; display: grid; place-items: center; }
 #board { width: min(100%, 420px); aspect-ratio: 1; filter: drop-shadow(0 16px 30px rgb(0 0 0 / 55%)); }
-.board-bg { fill: url(#wood); stroke: #3a2212; stroke-width: 3; }
-.ring-line { fill: none; stroke: rgb(0 0 0 / 22%); stroke-width: 9; }
-.hole { fill: #3b2414; stroke: rgb(255 255 255 / 12%); stroke-width: .6; }
-.hole.start { stroke-width: 1.6; }
-.lane-hole { fill: #2e1b0f; stroke-width: 1.2; }
-.home-hole { fill: #2e1b0f; }
+.board-bg { fill: url(#sheen); stroke: #000; stroke-width: 2; }
+.center-disc { fill: url(#holeg); stroke: rgb(0 0 0 / 50%); stroke-width: 1.5; }
+.hole { fill: url(#holeg); stroke: rgb(0 0 0 / 55%); stroke-width: .8; }
+.hole.start { stroke-width: 2; }
+.lane-hole { fill: url(#holeg); stroke-width: 1.4; stroke-opacity: .85; }
+.home-hole { fill: url(#holeg); stroke: rgb(0 0 0 / 55%); stroke-width: .8; }
 .marble { stroke: rgb(0 0 0 / 45%); stroke-width: .8; transition: cx .35s ease, cy .35s ease; }
 .marble.can { stroke: #fff; stroke-width: 1.8; animation: pulse 1s ease-in-out infinite; cursor: pointer; }
 @keyframes pulse { 50% { stroke-width: 3; } }
-.center-mark { font: 700 16px "Reem Kufi", serif; fill: rgb(58 34 18 / 45%); text-anchor: middle; dominant-baseline: middle; }
+.center-mark { font: 700 13px "Reem Kufi", serif; fill: #3a2414; text-anchor: middle; dominant-baseline: middle; }
+.center-mark.card { font: 800 18px system-ui, sans-serif; }
+.center-mark.card.red { fill: #c8102e; }
 .chip { position: absolute; display: flex; align-items: center; gap: 6px; font-size: 12px; z-index: 2; padding: 3px 8px 3px 4px;
   border-radius: 20px; background: rgb(0 0 0 / 35%); border: 1px solid var(--line); max-width: 46%; }
 .chip[data-pos="top"] { top: 0; left: 50%; transform: translateX(-50%); }
