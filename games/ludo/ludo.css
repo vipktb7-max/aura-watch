@@ -1,0 +1,35 @@
+/* «لودو»: the classic cross board in four colours, glossy pins, a big 3D die; the Aura frame and Sadu band. */
+#board-wrap { position: relative; flex: 1; min-height: 300px; display: grid; place-items: center; }
+#board { width: min(calc(100% - 96px), 420px); aspect-ratio: 1; filter: drop-shadow(0 16px 30px rgb(0 0 0 / 55%)); }
+.cell { fill: #fbf7ee; stroke: #b9b2a3; stroke-width: .03; }
+.cell.safe { fill: #efe7d4; }
+.star { fill: #c9a227; font-size: .7px; text-anchor: middle; dominant-baseline: central; }
+.yard-in { fill: #fbf7ee; }
+.spot { fill: #fff; stroke: rgb(0 0 0 / 25%); stroke-width: .04; }
+.token { stroke: #fff; stroke-width: .08; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+.token.can { stroke: #ffe066; stroke-width: .14; animation: bob .8s ease-in-out infinite; cursor: pointer; }
+@keyframes bob { 50% { transform: translateY(-.18px); } }
+.chip { position: absolute; display: flex; align-items: center; gap: 6px; font-size: 12px; z-index: 2; padding: 3px 8px 3px 4px;
+  border-radius: 20px; background: rgb(0 0 0 / 35%); border: 1px solid var(--line); max-width: 46%; }
+.chip[data-pos="top"] { top: 0; left: 50%; transform: translateX(-50%); }
+.chip[data-pos="bottom"] { bottom: 0; left: 50%; transform: translateX(-50%); }
+.chip[data-pos="left"], .chip[data-pos="right"] { top: 50%; transform: translateY(-50%); flex-direction: column; max-width: 46px;
+  padding: 6px 4px; border-radius: 14px; text-align: center; }
+.chip[data-pos="left"] { left: 0; }
+.chip[data-pos="right"] { right: 0; }
+.chip .avatar { width: 30px; height: 30px; font-size: 13px; border-width: 2px; }
+.chip .ring { inset: -5px; width: 40px; height: 40px; }
+.chip.turn { border-color: var(--gold); box-shadow: 0 0 12px rgb(233 185 73 / 45%); }
+.chip .name { max-width: 90px; font-size: 11px; }
+.chip .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1px solid #0006; }
+.chip .sit { padding: 6px 8px; }
+#dice-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.dice { width: 64px; height: 64px; border-radius: 16px; padding: 0; font-size: 34px; color: #1c1c2a; font-weight: 800;
+  background: linear-gradient(145deg, #ffffff, #dcdcea); box-shadow: 0 6px 0 #9a9ab3, 0 12px 24px rgb(0 0 0 / 45%); }
+.dice:disabled { opacity: .55; }
+.dice.mine:not(:disabled) { animation: glow 1s ease-in-out infinite; }
+@keyframes glow { 50% { box-shadow: 0 6px 0 #9a9ab3, 0 0 22px rgb(233 185 73 / 90%); } }
+.dice.rolling #dice-face { display: inline-block; animation: spin .5s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#dice-tip { font-size: 12px; color: var(--hint); min-height: 16px; }
+#center-note { display: none; }

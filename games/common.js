@@ -35,6 +35,8 @@
   function avatar(p, cls) {
     const a = el("div", cls || "avatar", p.photo ? "" : ((p.name || "?").trim().charAt(0) || "?"));
     if (p.photo) a.style.backgroundImage = `url("${String(p.photo).replace(/["\\\s]/g, "")}")`;
+    if (p.tier) a.classList.add(`tier-${p.tier}`);                    // the frame of his level
+    if (p.lv) a.append(el("b", "lv", String(p.lv)));
     return a;
   }
   // a timer ring around whoever must move (the server's deadline, corrected for the phone's clock)
@@ -72,6 +74,10 @@
     if (!me.name) return;
     if (me.photo) { const i = el("img"); i.src = me.photo; i.alt = ""; box.append(i); }
     box.append(el("span", null, A.st.you == null ? `داخل باسم ${me.name} • تتفرج` : `داخل باسم ${me.name}`));
+    const lv = A.st.you != null && A.st.levels && A.st.levels[String(A.st.you)];
+    const b = el("button", "prof-btn", lv ? `مستوى ${lv.level} • حسابي` : "حسابي");
+    b.onclick = () => send({ t: "profile" });
+    box.append(b);
   }
   function renderWatchers() {
     const list = $("watch-list"); list.innerHTML = "";
@@ -99,9 +105,50 @@
       $("over-score").textContent = ""; $("over-series").textContent = ""; $("again").hidden = true;
     }
   }
+  // ---------------------------------------------------------------- the player's account (one for every game)
+  const sheet = el("section", null); sheet.id = "profile"; sheet.hidden = true;
+  document.getElementById("app").append(sheet);
+  sheet.onclick = (e) => { if (e.target === sheet) sheet.hidden = true; };
+  function showProfile(c) {
+    sheet.innerHTML = "";
+    const box = el("div", "sheet prof");
+    const me = (A.st && A.st.me) || {};
+    const head = el("div", "prof-head");
+    head.append(avatar({ name: c.name || me.name, photo: me.photo, tier: c.tier, lv: c.level }, "avatar big"));
+    const who = el("div");
+    who.append(el("div", "prof-name", c.name || me.name || ""), el("div", "prof-title", `${c.title} • اطار ${c.tier_name}`));
+    head.append(who);
+    const bar = el("div", "xpbar"); const fill = el("i"); fill.style.width = `${Math.round(100 * c.into / c.need)}%`; bar.append(fill);
+    const stats = el("div", "prof-stats", `المستوى ${c.level} • ${c.into}/${c.need} XP • فوز ${c.wins} من ${c.games}${c.streak > 1 ? ` • 🔥${c.streak}` : ""}`);
+    const badges = el("div", "badges");
+    if (!c.badges.length) badges.append(el("span", "empty", "ما عندك اوسمه للحين • فز واجمعها"));
+    for (const [icon, name] of c.badges) { const b = el("span", "badge", icon); b.title = name; b.append(el("small", null, name)); badges.append(b); }
+    const per = el("div", "per-game");
+    const NAMES = { hokm: "حكم", baloot: "بلوت", jackaroo: "جاكارو", carrom: "كيرم", ludo: "لودو" };
+    for (const k in c.per_game) per.append(el("span", null, `${NAMES[k] || k} ${c.per_game[k].w}/${c.per_game[k].g}`));
+    const close = el("button", "ghost wide", "تم"); close.onclick = () => { sheet.hidden = true; };
+    box.append(el("div", "sheet-title", "حسابي بالالعاب"), head, bar, stats, el("div", "sub", "الاوسمه"), badges,
+               el("div", "sub", "فوز من لعب بكل لعبه"), per, close);
+    sheet.append(box); sheet.hidden = false;
+  }
+  let rewarded = "";
+  function renderReward() {
+    const r = A.st.reward, G = A.st.game;
+    if (!r || !G) return;
+    const key = `${A.st.room}.${(A.st.series || []).join("-")}`;
+    if (key === rewarded) return;
+    rewarded = key;
+    let t = `+${r.xp} XP${r.up ? `\n⬆️ صرت مستوى ${r.level}!` : ""}`;
+    for (const [icon, name] of r.badges || []) t += `\n${icon} وسام يديد: ${name}`;
+    setTimeout(() => toast(t, 4200), 900);
+  }
+
   function render() {
     const st = A.st;
-    renderBar(); renderMe(); renderStart();
+    for (const k in (st.levels || {})) {                               // each seat's level and frame
+      const s = st.seats[+k]; if (s) { s.lv = st.levels[k].level; s.tier = st.levels[k].tier; }
+    }
+    renderBar(); renderMe(); renderStart(); renderReward();
     $("eye-n").textContent = (st.watchers || []).length;
     if (!$("watchers").hidden) renderWatchers();
     game.render(st);
@@ -131,6 +178,7 @@
         return toast(m.why, 1800);
       }
       if (m.t === "state") { A.st = m; A.busy = false; render(); }
+      if (m.t === "profile") showProfile(m);
     };
     ws.onclose = () => { notice("انقطع الاتصال… يرجع بروحه"); setTimeout(connect, retry); retry = Math.min(retry * 2, 8000); };
   }
