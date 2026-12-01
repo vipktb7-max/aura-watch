@@ -1,5 +1,5 @@
 // «حكم» table: the bidding (6–9 with a hidden suit, «طاف», the dealer's «ملزوم»), every bid read out, the trump
-// shown big when the bidding ends and then kept in its corner badge, «باوند», the hand's result, the ready phrases.
+// shown big when the bidding ends and then kept in its corner badge (every bid shows a moment on screen), «باوند», the hand's result, the ready phrases.
 (function () {
   "use strict";
   const A = window.Aura, C = A.cards;
@@ -59,7 +59,7 @@
     for (; heard < bids.length; heard++) {
       const [seat, n] = bids[heard];
       A.sfx(n ? "bid" : "pass");
-      A.speak(`${nameOf(st, seat) === "انت" ? (st.me || {}).name || "" : nameOf(st, seat)} ${n === 5 ? "ملزوم" : n ? `سار ${WORD[n]}` : "طاف"}`);
+      A.say(`${nameOf(st, seat)} ${n === 5 ? "ملزوم" : n ? `سار ${bidLabel(n)}` : "طاف"}`);
     }
   }
 
@@ -80,13 +80,12 @@
     revealed = G.hand_no;
     if (!A.ready) return;
     landing = true; badge.hidden = true;
-    const buyer = nameOf(st, G.buyer), spoken = G.buyer === st.you ? ((st.me || {}).name || "") : buyer;
+    const buyer = nameOf(st, G.buyer);
     const ov = el("div", "reveal"), card = el("div", "rv-card");
     card.innerHTML = `<div class="rv-label">الحكم</div>${suitSvg(G.trump, "rv-suit")}<div class="rv-name">${C.SUITS[G.trump][1]}</div>`;
     card.append(el("div", "rv-by", `${buyer} • ${G.contract === 5 ? "ملزوم" : `سار ${bidLabel(G.contract)}`}`));
     ov.append(card); $("app").append(ov);
     A.sfx("reveal"); A.haptic("heavy");
-    A.speak(`${spoken} ${G.contract === 5 ? "ملزوم" : `سار ${WORD[G.contract]}`}، الحكم ${C.SUITS[G.trump][1]}`);
     setTimeout(() => {                                                // it flies into the corner badge
       badge.hidden = false; badge.style.visibility = "hidden";
       const from = card.querySelector(".rv-suit").getBoundingClientRect();
@@ -145,7 +144,7 @@
   function result(L) {
     const team = A.teamName(L.team);
     let text;
-    if (L.why === "burn") { text = `انحرق الجوكر 🔥\n${team} +${L.points}`; A.sfx("burn"); A.speak("انحرق الجوكر"); }
+    if (L.why === "burn") { text = `انحرق الجوكر 🔥\n${team} +${L.points}`; A.sfx("burn"); }
     else if (L.game) text = `${L.why === "made" ? "لارنس ناجح" : "انكسر اللارنس"}\n${team} فاز باللعبه`;
     else { text = `${L.why === "made" ? "تم الطلب ✅" : "انكسر الطلب ❌"}\n${team} +${L.points}`; A.sfx(L.why === "made" ? "made" : "failed"); }
     A.toast(text, 3200);

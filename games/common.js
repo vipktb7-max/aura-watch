@@ -112,57 +112,23 @@
     const a = audio(); if (!a || a.state !== "running") return;
     try { SFX[name](a.currentTime + 0.01); } catch (e) { /* no audio */ }
   }
-  let voice = null;
-  function pickVoice() { try { voice = speechSynthesis.getVoices().find((v) => /^ar/i.test(v.lang)) || null; } catch (e) { voice = null; } }
-  if (window.speechSynthesis) { pickVoice(); try { speechSynthesis.onvoiceschanged = pickVoice; } catch (e) { /* old */ } }
-  // the voice is Arabic: names written in English are read the Arabic way («Ahmed» → «احمد»)
-  const NAMES = {
-    ahmed: "احمد", ahmad: "احمد", mohammed: "محمد", mohamed: "محمد", muhammad: "محمد", mohammad: "محمد", mohd: "محمد",
-    ali: "علي", omar: "عمر", umar: "عمر", khalid: "خالد", khaled: "خالد", abdullah: "عبدالله", abdulla: "عبدالله",
-    salem: "سالم", salim: "سالم", fahad: "فهد", fahd: "فهد", noura: "نوره", nora: "نوره", sara: "ساره", sarah: "ساره",
-    fatima: "فاطمه", fatma: "فاطمه", hamad: "حمد", saeed: "سعيد", said: "سعيد", rashid: "راشد", rashed: "راشد",
-    sultan: "سلطان", mansour: "منصور", nasser: "ناصر", naser: "ناصر", yousef: "يوسف", yusuf: "يوسف", youssef: "يوسف",
-    ibrahim: "ابراهيم", hassan: "حسن", hasan: "حسن", hussain: "حسين", hussein: "حسين", majid: "ماجد", faisal: "فيصل",
-    turki: "تركي", bader: "بدر", badr: "بدر", nawaf: "نواف", mishal: "مشعل", meshal: "مشعل", hamdan: "حمدان",
-    zayed: "زايد", mariam: "مريم", maryam: "مريم", aisha: "عائشه", ayesha: "عائشه", hessa: "حصه", shamma: "شما",
-    maitha: "ميثا", reem: "ريم", latifa: "لطيفه", mona: "منى", noor: "نور", nour: "نور", layla: "ليلى", laila: "ليلى",
-    dana: "دانه", jassim: "جاسم", jasim: "جاسم", mubarak: "مبارك", obaid: "عبيد", saif: "سيف", talal: "طلال",
-    waleed: "وليد", walid: "وليد", ziad: "زياد", adel: "عادل", tariq: "طارق", tarek: "طارق", hamza: "حمزه",
-    bilal: "بلال", abdulrahman: "عبدالرحمن", abdulaziz: "عبدالعزيز", saud: "سعود", mishari: "مشاري", hamed: "حامد",
-    khalifa: "خليفه", humaid: "حميد", amna: "آمنه", alya: "عليا", shaikha: "شيخه", moza: "موزه", asma: "اسماء",
-    yasser: "ياسر", yaser: "ياسر", ammar: "عمار", anas: "انس", ayman: "ايمن", karim: "كريم", kareem: "كريم",
-    sami: "سامي", samir: "سمير", hadi: "هادي", fares: "فارس", faris: "فارس", mazen: "مازن", rakan: "راكان",
-    bot: "بوت", aura: "اورا", king: "كنق", boss: "بوس",
-  };
-  const PAIRS = [["sh", "ش"], ["kh", "خ"], ["gh", "غ"], ["th", "ث"], ["dh", "ذ"], ["ch", "تش"], ["ph", "ف"], ["ou", "و"],
-                 ["oo", "و"], ["ee", "ي"], ["aa", "ا"], ["ai", "اي"], ["ay", "اي"], ["ei", "اي"], ["ck", "ك"], ["qu", "كو"]];
-  const ONE = { a: "ا", b: "ب", c: "ك", d: "د", e: "ي", f: "ف", g: "ق", h: "ه", i: "ي", j: "ج", k: "ك", l: "ل", m: "م", n: "ن",
-                o: "و", p: "ب", q: "ق", r: "ر", s: "س", t: "ت", u: "و", v: "ف", w: "و", x: "كس", y: "ي", z: "ز" };
-  function arabicWord(word) {
-    const w = word.toLowerCase();
-    if (NAMES[w]) return NAMES[w];
-    let out = "";
-    for (let i = 0; i < w.length;) {
-      const two = w.slice(i, i + 2), pair = PAIRS.find((p) => p[0] === two);
-      if (pair) { out += pair[1]; i += 2; continue; }
-      const ch = w[i], first = i === 0, last = i === w.length - 1, vowel = "aeiou".includes(ch);
-      if (first && vowel) out += ch === "o" || ch === "u" ? "او" : ch === "i" ? "اي" : "ا";
-      else if (ch === "e" && !last) out += "";                       // «Salem» → سالم: a short e isn't written
-      else if (ch === "e" && last && i > 0 && !"aeiou".includes(w[i - 1])) out += "";
-      else if (vowel && i > 0 && w[i - 1] === ch) out += "";        // doubled vowels once
-      else out += ONE[ch] || "";
-      i += 1;
-    }
-    return out || word;
+  // a short line on screen («فلان سار ستة», «دبل»): it shows a moment and goes; several wait their turn
+  const sayBar = el("div", null); sayBar.id = "saybar"; sayBar.hidden = true;
+  document.getElementById("app").append(sayBar);
+  const sayQueue = [];
+  let saying = false;
+  function say(text) {
+    if (!A.ready || !text) return;
+    if (sayQueue.length < 4) sayQueue.push(String(text));
+    if (!saying) nextSay();
   }
-  const arabic = (text) => String(text).replace(/[A-Za-z]+/g, arabicWord).replace(/[^\p{L}\p{N}\s،.]/gu, " ");
-  function speak(text) {
-    if (muted || !A.ready || !window.speechSynthesis) return;
-    try {
-      const u = new SpeechSynthesisUtterance(arabic(text));
-      u.lang = voice ? voice.lang : "ar-SA"; if (voice) u.voice = voice; u.rate = 1.05;
-      speechSynthesis.speak(u);
-    } catch (e) { /* none */ }
+  function nextSay() {
+    const t = sayQueue.shift();
+    if (t == null) { saying = false; sayBar.hidden = true; return; }
+    saying = true;
+    sayBar.textContent = t; sayBar.hidden = false;
+    sayBar.classList.remove("in"); void sayBar.offsetWidth; sayBar.classList.add("in");
+    setTimeout(nextSay, 1700);
   }
 
   // ---------------------------------------------------------------- quick chat, voice, «انهاء الجلسه»
@@ -300,7 +266,6 @@
   soundBtn.onclick = () => {
     muted = !muted; soundBtn.textContent = muted ? "🔇" : "🔊";
     try { localStorage.setItem("aura-mute", muted ? "1" : "0"); } catch (e) { /* private mode */ }
-    if (muted && window.speechSynthesis) speechSynthesis.cancel();
     if (!muted) { audio(); setTimeout(() => sfx("turn"), 60); }
   };
   endBtn.onclick = askEnd;
@@ -472,7 +437,7 @@
     return ov;
   }
 
-  Object.assign(A, { $, el, send, haptic, toast, notice, you, myTeam, teamName, avatar, ring, start, sfx, speak, arabic, reveal,
+  Object.assign(A, { $, el, send, haptic, toast, notice, you, myTeam, teamName, avatar, ring, start, sfx, say, reveal,
                      rerender: () => A.st && render() });
   window.Aura = A;
 })();

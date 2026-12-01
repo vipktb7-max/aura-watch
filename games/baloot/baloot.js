@@ -11,10 +11,10 @@
                    "وش ذا اللعب", "حظ اوفر", "هاردلك", "مبروك", "نعيدها؟", "صبر صبر", "ههههه", "توكلنا على الله",
                    "الله يعين", "لعبه حلوه", "اسف", "ما قصرت", "تبطي!"];
   const SAY = { pass: "بس", hokm: "حكم", sun: "صن", ashkal: "أشكل" };
-  const nameOf = (st, seat) => (seat === st.you ? ((st.me || {}).name || "") : ((st.seats[seat] || {}).name || ""));
+  const nameOf = (st, seat) => (seat === st.you ? "انت" : ((st.seats[seat] || {}).name || ""));
   const suitSvg = (s) => `<svg class="rv-suit" viewBox="-11 -11 22 22"><g fill="${C.SUITS[s][2] ? "#e0263f" : "#16161a"}">${C.SHAPE[s]}</g></svg>`;
 
-  // every buy said aloud, the doubles too; the mode shown big once it is bought
+  // every buy shows a moment on screen, the doubles too; the mode shown big once it is bought
   let heardHand = null, heard = 0, shownMode = null, lastDouble = 0;
   function announce(st) {
     const G = st.game; if (!G) return;
@@ -24,20 +24,20 @@
       const [seat, b] = bids[heard];
       const word = b === "pass" && G.phase === "bid2" ? "ولا" : SAY[b] || "";
       A.sfx(b === "pass" ? "pass" : "bid");
-      A.speak(`${nameOf(st, seat)} ${word}`);
+      A.say(`${nameOf(st, seat)} ${word}`);
     }
     if ((G.doubled || 0) > lastDouble) {
       lastDouble = G.doubled;
       A.sfx("bid");
-      A.speak(["", "دبل", "ثري", "فور", "قهوة"][G.doubled] || "");
+      A.say(["", "دبل", "ثري", "فور", "قهوة ☕"][G.doubled] || "");
     }
     const key = G.mode ? `${G.hand_no}` : null;
     if (key && key !== shownMode) {
       shownMode = key;
       if (!A.ready) return;
-      const by = `${G.buyer === st.you ? "انت" : nameOf(st, G.buyer)} • اشترى`;
-      if (G.mode === "sun") { A.reveal("الشرا", `<div class="rv-text">صن</div>`, by); A.speak(`${nameOf(st, G.buyer)} صن`); }
-      else { A.reveal("حكم", suitSvg(G.trump) + `<div class="rv-name">${C.SUITS[G.trump][1]}</div>`, by); A.speak(`${nameOf(st, G.buyer)} حكم ${C.SUITS[G.trump][1]}`); }
+      const by = `${nameOf(st, G.buyer)} • اشترى`;
+      if (G.mode === "sun") { A.reveal("الشرا", `<div class="rv-text">صن</div>`, by); }
+      else { A.reveal("حكم", suitSvg(G.trump) + `<div class="rv-name">${C.SUITS[G.trump][1]}</div>`, by); }
     }
   }
 
