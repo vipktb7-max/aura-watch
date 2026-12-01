@@ -314,8 +314,15 @@
     for (const p of w) { const row = el("div", "who"); row.append(avatar(p), el("span", null, p.name)); list.append(row); }
   }
   function renderStart() {
-    const b = $("start"); if (!b) return;
+    let b = $("start");
+    if (!b) {                                                         // a page without its own: one floats here
+      b = el("button", "primary", ""); b.id = "start"; b.hidden = true;
+      $("app").append(b); b.classList.add("float-start");
+      b.onclick = () => { haptic("medium"); send({ t: "start" }); };
+    }
+    const n = (A.st.seats || []).filter(Boolean).length;
     b.hidden = !A.st.can_start;
+    b.textContent = `ابدأ • ${n === 2 ? "ثنين" : `${n} لاعبين`}`;
   }
   let overSound = "";
   function renderOver() {

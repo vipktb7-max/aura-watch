@@ -44,5 +44,13 @@
 .shadow { fill: rgb(0 0 0 / 45%); }
 .marble-g { cursor: default; }
 .marble.can { cursor: pointer; }
+#card-help { position: absolute; right: 12px; bottom: 150px; z-index: 16; max-width: 62%; display: flex; gap: 8px;
+  align-items: flex-start; padding: 9px 12px; border-radius: 14px; background: rgb(15 17 32 / 95%);
+  border: 1px solid rgb(233 185 73 / 60%); box-shadow: 0 8px 22px #000a; font-size: 13px; line-height: 1.45;
+  animation: helpin .2s ease both; }
+#card-help b { flex: none; display: grid; place-items: center; min-width: 26px; height: 26px; border-radius: 8px;
+  background: var(--gold); color: #2a1a00; font-size: 13px; }
+@keyframes helpin { from { opacity: 0; transform: translateY(6px); } }
+#moves .info.on { box-shadow: 0 0 0 3px #fff, 0 4px 12px rgb(233 185 73 / 45%); }
 #moves .info { width: 38px; height: 38px; border-radius: 50%; padding: 0; font: 800 20px system-ui; color: #2a1a00;
   background: var(--gold); border: 0; box-shadow: 0 4px 12px rgb(233 185 73 / 45%); }

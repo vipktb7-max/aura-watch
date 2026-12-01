@@ -50,8 +50,9 @@
     box.innerHTML = "";
     for (const p of list) {
       if (p.in) continue;
-      const c = svg("circle", { cx: p.x, cy: p.y, r: g.piece_r, class: `piece ${p.k}`, "data-id": p.id }, box);
-      svg("circle", { cx: p.x, cy: p.y, r: g.piece_r * 0.62, class: "ring-in" }, box);
+      const pr = g.piece_r * (p.s == null ? 1 : p.s);
+      const c = svg("circle", { cx: p.x, cy: p.y, r: pr, class: `piece ${p.k}`, "data-id": p.id }, box);
+      svg("circle", { cx: p.x, cy: p.y, r: pr * 0.62, class: "ring-in" }, box);
       c.dataset.id = p.id;
     }
     if (striker) svg("circle", { cx: striker[0], cy: striker[1], r: g.striker_r, class: "striker", id: "striker-w" }, box);
@@ -87,11 +88,15 @@
         }
         lastFrame = i;
       }
+      const sink = {};
       for (const k in now) {
         const p = now[k], q = next[k];
-        at[k] = q ? [p[0] + (q[0] - p[0]) * a, p[1] + (q[1] - p[1]) * a] : p;
+        if (q) { at[k] = [p[0] + (q[0] - p[0]) * a, p[1] + (q[1] - p[1]) * a]; continue; }
+        const c = geo().half - geo().pocket_r;                         // going in: toward its pocket, shrinking
+        const px = p[0] < 0 ? -c : c, py = p[1] < 0 ? -c : c;
+        at[k] = [p[0] + (px - p[0]) * a, p[1] + (py - p[1]) * a]; sink[k] = 1 - 0.8 * a;
       }
-      const list = Object.keys(at).filter((k) => k !== "-1").map((k) => ({ id: +k, k: kinds[k], x: at[k][0], y: at[k][1], in: false }));
+      const list = Object.keys(at).filter((k) => k !== "-1").map((k) => ({ id: +k, k: kinds[k], x: at[k][0], y: at[k][1], in: false, s: sink[k] }));
       drawPieces(list, at["-1"]);
       playing = requestAnimationFrame(step);
     };
@@ -114,10 +119,53 @@
     if (aim) {
       const dx = sx - aim.x, dy = sy - aim.y, len = Math.hypot(dx, dy) || 1;
       const pw = Math.min(1, len / 30);
-      svg("line", { x1: sx, y1: sy, x2: sx + dx / len * (10 + 40 * pw), y2: sy + dy / len * (10 + 40 * pw), class: "aimline" }, box);
+      guide(box, sx, sy, dx / len, dy / len);
+      const g = geo(), rr = g.striker_r + 1.6, circ = 2 * Math.PI * rr;
+      svg("circle", { cx: sx, cy: sy, r: rr, class: "power-bg" }, box);
+      const ring = svg("circle", { cx: sx, cy: sy, r: rr, class: "power", transform: `rotate(-90 ${sx} ${sy})` }, box);
+      ring.style.strokeDasharray = `${circ * pw} ${circ}`;
+      ring.style.stroke = `hsl(${120 - 120 * pw} 85% 55%)`;
+      svg("line", { x1: sx, y1: sy, x2: aim.x, y2: aim.y, class: "pullline" }, box);
       $("contract").textContent = `القوه ${Math.round(pw * 100)}%`;
     }
   }
+  // the pieces as you see them (your baseline at the bottom)
+  function seenPieces() {
+    const G = A.st && A.st.game; if (!G) return [];
+    const t = (-90 * (G.you_side || 0)) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+    return G.pieces.filter((p) => !p.in).map((p) => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c }));
+  }
+  // like the carrom games: a dashed line to the first piece (a ghost striker where they touch) and that piece's
+  // path; or to the cushion and the bounce off it
+  function guide(box, sx, sy, ux, uy) {
+    const g = geo(), R = g.striker_r + g.piece_r, lim = g.half - g.striker_r;
+    let best = Infinity, hit = null;
+    for (const p of seenPieces()) {
+      const ox = p.x - sx, oy = p.y - sy, t = ox * ux + oy * uy;
+      if (t <= 0) continue;
+      const perp2 = ox * ox + oy * oy - t * t;
+      if (perp2 >= R * R) continue;
+      const th = t - Math.sqrt(R * R - perp2);
+      if (th < best) { best = th; hit = p; }
+    }
+    const tx = ux > 0 ? (lim - sx) / ux : ux < 0 ? (-lim - sx) / ux : Infinity;
+    const ty = uy > 0 ? (lim - sy) / uy : uy < 0 ? (-lim - sy) / uy : Infinity;
+    const wall = Math.min(tx, ty);
+    if (hit && best < wall) {
+      const gx = sx + ux * best, gy = sy + uy * best;
+      svg("line", { x1: sx, y1: sy, x2: gx, y2: gy, class: "aimline" }, box);
+      svg("circle", { cx: gx, cy: gy, r: g.striker_r, class: "ghost" }, box);
+      const vx = hit.x - gx, vy = hit.y - gy, vl = Math.hypot(vx, vy) || 1;
+      svg("line", { x1: hit.x, y1: hit.y, x2: hit.x + vx / vl * 16, y2: hit.y + vy / vl * 16, class: "pathline" }, box);
+      svg("circle", { cx: hit.x, cy: hit.y, r: g.piece_r + 0.5, class: "target" }, box);
+    } else if (isFinite(wall)) {
+      const wx = sx + ux * wall, wy = sy + uy * wall;
+      svg("line", { x1: sx, y1: sy, x2: wx, y2: wy, class: "aimline" }, box);
+      const bx = tx < ty ? -ux : ux, by = tx < ty ? uy : -uy;              // the bounce off that cushion
+      svg("line", { x1: wx, y1: wy, x2: wx + bx * 18, y2: wy + by * 18, class: "aimline faint" }, box);
+    }
+  }
+
   $("board").addEventListener("pointerdown", (e) => { if (!myTurn()) return; aim = toSvg(e); $("board").setPointerCapture(e.pointerId); drawAim(); });
   $("board").addEventListener("pointermove", (e) => { if (!aim) return; aim = toSvg(e); drawAim(); });
   $("board").addEventListener("pointerup", () => {
@@ -164,7 +212,6 @@
     if (G && G.you_side !== G0) { G0 = G.you_side; board(G); }
     if (!$("pieces")) board(G);
     chips(st);
-    $("start").textContent = "ابدأ ( ثنين )";
     if (!G) {
       drawPieces([], null);
       $("contract").textContent = "بانتظار اللاعبين";

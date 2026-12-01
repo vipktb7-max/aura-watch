@@ -13,7 +13,14 @@
 .piece.q { fill: #d12d3a; }
 .ring-in { fill: none; stroke: rgb(0 0 0 / 18%); stroke-width: .3; }
 .striker { fill: url(#ivory); stroke: #1f4fa8; stroke-width: .5; }
-.aimline { stroke: #fff; stroke-width: .45; stroke-dasharray: 1.2 1; opacity: .9; }
+.aimline { stroke: #fff; stroke-width: .45; stroke-dasharray: 1.2 1; opacity: .95; }
+.aimline.faint { opacity: .45; }
+.pathline { stroke: #ffd34d; stroke-width: .5; stroke-dasharray: 1 .8; }
+.ghost { fill: rgb(255 255 255 / 18%); stroke: #fff; stroke-width: .35; stroke-dasharray: .8 .6; }
+.target { fill: none; stroke: #ffd34d; stroke-width: .4; }
+.pullline { stroke: rgb(255 255 255 / 35%); stroke-width: .3; }
+.power-bg { fill: none; stroke: rgb(0 0 0 / 35%); stroke-width: 1; }
+.power { fill: none; stroke-width: 1; stroke-linecap: round; }
 .chip { position: absolute; display: flex; align-items: center; gap: 6px; font-size: 12px; z-index: 2; padding: 3px 8px 3px 4px;
   border-radius: 20px; background: rgb(0 0 0 / 35%); border: 1px solid var(--line); max-width: 46%; }
 .chip[data-pos="top"] { top: 0; left: 50%; transform: translateX(-50%); }
@@ -29,7 +36,8 @@
 .chip .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1px solid #0006; }
 .chip .sit { padding: 6px 8px; }
 #aim { text-align: center; font-size: 12px; color: var(--hint); }
-#aim input { width: 80%; accent-color: var(--gold); }
+#aim input { width: 86%; height: 28px; accent-color: var(--gold); }
 .aim-tip { font-size: 11px; }
 #center-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
   font-size: 12px; color: #3b2212; max-width: 40%; font-weight: 700; }
+.chip:empty { display: none; }

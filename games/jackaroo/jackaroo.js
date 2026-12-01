@@ -102,15 +102,25 @@
     b.dataset.n = N; b.dataset.you = youSeat();
   }
 
-  // each colour plays an animal: a falcon, a camel, a horse, a gazelle
-  const ANIMALS = ["🦅", "🐪", "🐎", "🦌", "🦁", "🐆"];
   const CARD_HELP = {
     A: "يطلّع كره من البيت، او يمشي 1 او 11", K: "يطلّع كره، او يمشي 13 ويرجّع للبيت كل كره يعديها",
     Q: "يمشي 12", J: "يبدّل كرتك مع اي كره ثانيه بالمسار", "10": "يمشي 10",
     "7": "يمشي 7، او تقسمها بين كرتين من كراتك", "5": "يمشي 5 لأي كره بالمسار، حتى كرات غيرك",
     "4": "يرجع 4 لورا ( من البدايه يقربك من البيت )",
   };
-  let lastPos = null, hopping = 0;
+  let lastPos = null, hopping = 0, helpOn = false;
+  // «!»: what the chosen card does, in a box at the bottom right (the board stays in view); it stays open and
+  // follows the card you pick until you press «!» again
+  const helpBox = el("div", null); helpBox.id = "card-help"; helpBox.hidden = true;
+  $("app").append(helpBox);
+  helpBox.onclick = () => { helpOn = false; helpBox.hidden = true; };
+  function renderHelp() {
+    if (!helpOn || !sel) { helpBox.hidden = true; return; }
+    const r = sel.slice(0, -1);
+    helpBox.innerHTML = "";
+    helpBox.append(el("b", null, r), el("span", null, CARD_HELP[r] || `يمشي ${r}`));
+    helpBox.hidden = false;
+  }
 
   function piece(b, o, x, y, extra) {
     const k = N === 4 ? 1 : RING().m;
@@ -118,8 +128,6 @@
     const g = svg("g", { class: "marble-g" }, b);
     svg("ellipse", { cx: x, cy: y + 3.6, rx: 3.6 * (extra.shadow || 1), ry: 1.3 * (extra.shadow || 1), class: "shadow" }, g);
     const m = svg("circle", { cx: x, cy: y, r: 4.6 * (extra.scale || 1), class: "marble", fill: `url(#m${o})` }, g);
-    const t = svg("text", { x, y: y + 0.4, class: "animal", "font-size": 5.4 * (extra.scale || 1) }, g);
-    t.textContent = ANIMALS[o];
     return [g, m];
   }
 
@@ -176,8 +184,8 @@
   function showMoves(list) {
     const box = $("moves"); box.innerHTML = "";
     if (sel) {                                                       // «!»: what this card does
-      const info = el("button", "info", "!");
-      info.onclick = () => { const r = sel.slice(0, -1); A.toast(`${r} ↤︎ ${CARD_HELP[r] || "يمشي " + r}`, 3200); };
+      const info = el("button", `info${helpOn ? " on" : ""}`, "!");
+      info.onclick = () => { helpOn = !helpOn; A.haptic(); render(A.st); };
       box.append(info);
     }
     for (const m of list) {
@@ -271,6 +279,7 @@
     if (myTurn && turnKey !== lastTurnKey) { A.sfx("turn"); A.haptic("light"); }
     lastTurnKey = turnKey;
     hand(st);
+    renderHelp();
     const cc = $("center-card");
     if (cc) {                                                          // the last card played, in the middle
       const c = G && G.last && G.last.card;
