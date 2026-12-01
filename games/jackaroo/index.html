@@ -7,8 +7,8 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Reem+Kufi:wght@600;700&display=swap">
-  <link rel="stylesheet" href="../common.css?v=8">
-  <link rel="stylesheet" href="jackaroo.css?v=1">
+  <link rel="stylesheet" href="../common.css?v=9">
+  <link rel="stylesheet" href="jackaroo.css?v=2">
 </head>
 <body class="game-jackaroo">
   <main id="app">
@@ -49,14 +49,11 @@
     </section>
 
     <section id="board-wrap">
-      <div class="chip" data-pos="top"></div>
-      <div class="chip" data-pos="left"></div>
-      <div class="chip" data-pos="right"></div>
-      <div class="chip" data-pos="bottom"></div>
       <svg id="board" viewBox="-110 -110 220 220" aria-label="لوح جاكارو"></svg>
       <div id="center-note"></div>
     </section>
 
+    <div id="extra-seats"></div>
     <section id="moves" hidden></section>
     <section id="hand"></section>
     <div id="me-line"></div>
@@ -82,8 +79,8 @@
     <div id="notice" hidden><span id="notice-text"></span></div>
   </main>
   <script src="../../servers.js"></script>
-  <script src="../common.js?v=11"></script>
+  <script src="../common.js?v=12"></script>
   <script src="../cards.js?v=5"></script>
-  <script src="jackaroo.js?v=1"></script>
+  <script src="jackaroo.js?v=2"></script>
 </body>
 </html>

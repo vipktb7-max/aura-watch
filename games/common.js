@@ -102,6 +102,8 @@
     made: (t) => { tone(784, t, 0.2, "triangle", 0.12); tone(1046, t + 0.12, 0.4, "triangle", 0.12); },
     failed: (t) => { tone(330, t, 0.25, "sine", 0.1); tone(262, t + 0.16, 0.4, "sine", 0.1); },
     burn: (t) => { noise(t, 0.9, 0.6, 2200, 0.6, 160); tone(220, t, 0.7, "sawtooth", 0.04, 70); },
+    strike: (t) => { noise(t, 0.06, 0.9, 900, 1.2); tone(320, t, 0.08, "triangle", 0.12, 180); },
+    pocket: (t) => { tone(190, t, 0.22, "sine", 0.2, 90); noise(t, 0.12, 0.4, 600, 0.8); },
     win: (t) => { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone(f, t + i * 0.11, 0.55, "triangle", 0.12)); },
     lose: (t) => { [392, 349, 311, 262].forEach((f, i) => tone(f, t + i * 0.17, 0.45, "sine", 0.11)); },
   };
@@ -386,7 +388,7 @@
     if (!c.badges.length) badges.append(el("span", "empty", "ما عندك اوسمه للحين • فز واجمعها"));
     for (const [icon, name] of c.badges) { const b = el("span", "badge", icon); b.title = name; b.append(el("small", null, name)); badges.append(b); }
     const per = el("div", "per-game");
-    const NAMES = { hokm: "حكم", baloot: "بلوت", jackaroo: "جاكارو", carrom: "كيرم", ludo: "لودو" };
+    const NAMES = { hokm: "حكم", baloot: "بلوت", jackaroo: "جاكارو", carrom: "كيرم" };
     for (const k in c.per_game) per.append(el("span", null, `${NAMES[k] || k} ${c.per_game[k].w}/${c.per_game[k].g}`));
     const close = el("button", "ghost wide", "تم"); close.onclick = () => { sheet.hidden = true; };
     box.append(el("div", "sheet-title", "حسابي بالالعاب"), head, bar, stats, el("div", "sub", "الاوسمه"), badges,
@@ -459,7 +461,18 @@
     connect();
   }
 
-  Object.assign(A, { $, el, send, haptic, toast, notice, you, myTeam, teamName, avatar, ring, start, sfx, speak, arabic,
+  // the big reveal in the middle of the screen (a buy, a trump): it shows, then fades
+  function reveal(label, inner, by, ms) {
+    const ov = el("div", "reveal"), card = el("div", "rv-card");
+    card.innerHTML = `<div class="rv-label">${label}</div>${inner}`;
+    if (by) card.append(el("div", "rv-by", by));
+    ov.append(card); $("app").append(ov);
+    sfx("reveal"); haptic("heavy");
+    setTimeout(() => { ov.classList.add("fade"); setTimeout(() => ov.remove(), 520); }, ms || 1900);
+    return ov;
+  }
+
+  Object.assign(A, { $, el, send, haptic, toast, notice, you, myTeam, teamName, avatar, ring, start, sfx, speak, arabic, reveal,
                      rerender: () => A.st && render() });
   window.Aura = A;
 })();

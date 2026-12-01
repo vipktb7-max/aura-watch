@@ -15,11 +15,7 @@
 .center-mark.card { font: 800 18px system-ui, sans-serif; }
 .center-mark.card.red { fill: #c8102e; }
 .chip { position: absolute; display: flex; align-items: center; gap: 6px; font-size: 12px; z-index: 2; padding: 3px 8px 3px 4px;
-  border-radius: 20px; background: rgb(0 0 0 / 35%); border: 1px solid var(--line); max-width: 46%; }
-.chip[data-pos="top"] { top: 0; left: 50%; transform: translateX(-50%); }
-.chip[data-pos="bottom"] { bottom: 0; left: 50%; transform: translateX(-50%); }
-.chip[data-pos="left"] { left: 0; top: 50%; transform: translateY(-50%); }
-.chip[data-pos="right"] { right: 0; top: 50%; transform: translateY(-50%); }
+  border-radius: 20px; background: rgb(0 0 0 / 55%); border: 1px solid var(--line); max-width: 46%; transform: translate(-50%, -50%); }
 .chip .avatar { width: 30px; height: 30px; font-size: 13px; border-width: 2px; }
 .chip .ring { inset: -5px; width: 40px; height: 40px; }
 .chip.turn { border-color: var(--gold); box-shadow: 0 0 12px rgb(233 185 73 / 45%); }
@@ -34,9 +30,13 @@
   font-size: 12px; color: #fff; text-shadow: 0 1px 3px #000; max-width: 40%; }
 /* the side players stand beside the board, stacked, so no hole is covered */
 #board { width: min(calc(100% - 96px), 400px); }
-.chip[data-pos="left"], .chip[data-pos="right"] { flex-direction: column; gap: 3px; padding: 6px 4px; border-radius: 14px;
-  max-width: 46px; text-align: center; }
-.chip[data-pos="left"] .name, .chip[data-pos="right"] .name { max-width: 44px; font-size: 10px; white-space: normal; line-height: 1.2; }
+.chip.side { flex-direction: column; gap: 3px; padding: 6px 4px; border-radius: 14px; max-width: 52px; text-align: center; }
+.chip.side .name { max-width: 50px; font-size: 10px; white-space: normal; line-height: 1.2; }
+.chip .sit { border: 1px dashed; }
+#extra-seats { display: flex; gap: 8px; justify-content: center; }
+#extra-seats:empty { display: none; }
+#extra-seats .sit { padding: 6px 10px; font-size: 12px; border: 1px dashed; background: rgb(0 0 0 / 30%); }
+#center-note { white-space: pre-line; }
 
 /* the animals on the marbles, a 3D tilt of the board, the hop's shadow, the card's «!» */
 #board { transform: perspective(900px) rotateX(16deg); transform-origin: 50% 60%; }

@@ -74,12 +74,19 @@
       snaps.push(s);
     }
     const GAP = 1000 / 30;
-    let t0 = null;
+    let t0 = null, lastFrame = -1;
     const step = (t) => {
       if (t0 === null) t0 = t;
       const e = (t - t0) / GAP, i = Math.floor(e), a = e - i;
       if (i >= snaps.length - 1) { playing = null; render(A.st); return; }
       const now = snaps[i], next = snaps[i + 1], at = {};
+      if (i !== lastFrame) {                                          // the sounds of this frame: the hit, a pocket
+        if (lastFrame < 0) A.sfx("strike");
+        for (let f = Math.max(0, lastFrame) + 1; f <= i; f++) {
+          for (const k in snaps[f - 1]) if (!(k in snaps[f]) && k !== "-1") A.sfx("pocket");
+        }
+        lastFrame = i;
+      }
       for (const k in now) {
         const p = now[k], q = next[k];
         at[k] = q ? [p[0] + (q[0] - p[0]) * a, p[1] + (q[1] - p[1]) * a] : p;
@@ -168,17 +175,23 @@
     $("center-note").textContent = "";
     if (!animate(G) && !playing) drawPieces(G.pieces, null);
     const mine = G.turn === st.you && G.phase === "play";
+    if (mine && !render._mine) { A.sfx("turn"); A.haptic("light"); }
+    render._mine = mine;
     $("aim").hidden = !mine;
     const q = G.queen === "pending" ? " • سجّل بعد الملكه!" : "";
     if (!aim) $("contract").textContent = `${mine ? "دورك" : "الدور"} • على اللوح ${G.on_board}${q}`;
     drawAim();
     if (G.last && G.last.note && G.last.note.length && G.anim && G.anim.id !== render._noted) {
       render._noted = G.anim.id; setTimeout(() => A.toast(G.last.note.join("\n"), 2200), 1200);
+      setTimeout(() => A.sfx(G.last.foul ? "failed" : G.last.note.some((x) => x.indexOf("👑") >= 0) ? "made" : "chat"), 1200);
     }
   }
 
   A.start({
     render,
+    phrases: ["السلام عليكم", "هلا والله", "يلا يلا", "العب بسرعه", "كفو يا شريك", "كفو", "ضربه حلوه",
+              "وش ذا اللعب", "حظ اوفر", "هاردلك", "مبروك", "نعيدها؟", "صبر صبر", "ههههه", "توكلنا على الله",
+              "الله يعين", "لعبه حلوه", "اسف", "ما قصرت", "تبطي!"],
     result: (L) => { if (L && L.stake) A.toast(`خلص اللوح • كل فريق حط ${L.stake}
 لين تخلص فلوس واحد`, 3200); },
   });

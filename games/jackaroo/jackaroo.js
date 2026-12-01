@@ -1,23 +1,31 @@
-// «جاكارو» board: a round wooden board of 72 holes, a 4-hole safe lane per player, home holes, glass marbles.
-// Your start is at the bottom; play goes to your right. Tap a card, then a glowing marble (or a move button).
+// «جاكارو» board for 2, 4 or 6 players: 18 holes per player, a 4-hole safe lane each, home holes, glass marbles.
+// Four players: the real cross-shaped board; two or six: a round track with the lanes going in. Your start is at
+// the bottom; play goes to your right. Tap a card, then a glowing marble (or a move button).
 (function () {
   "use strict";
   const A = window.Aura, C = A.cards;
   const { $, el } = A;
   const NS = "http://www.w3.org/2000/svg";
-  const COLORS = ["#e23b3b", "#2f7ff0", "#f2c230", "#2fbf71"];
-  const NAMES = ["الاحمر", "الازرق", "الاصفر", "الاخضر"];
-  const TRACK = 72;
-  const POS = ["bottom", "right", "top", "left"];
-  let sel = null, lastMove = null;
+  const COLORS = ["#e23b3b", "#2f7ff0", "#f2c230", "#2fbf71", "#a855f7", "#f97316"];
+  const NAMES = ["الاحمر", "الازرق", "الاصفر", "الاخضر", "البنفسجي", "البرتقالي"];
+  let sel = null, lastMove = null, N = 4;
+  const TRACK = () => 18 * N;
 
-  const youSeat = () => A.you();
+  const youSeat = () => (A.st && A.st.you != null && A.st.you < N ? A.st.you : 0);
+  // how many play: the game's count; in the lobby four, or six once someone sits on chair 5 or 6
+  function players(st) {
+    if (st.game) return st.game.players || 4;
+    return st.seats.some((s, i) => s && i >= 4) ? 6 : 4;
+  }
   // The board as in a real one: a black disc, a cross of four arms (two columns of holes per arm, the safe lane down
   // the middle), curved rows joining the arms, home holes in the corners, a light circle in the middle for cards.
   // Track square 18·p + k: k 0–3 down arm p's start column, 4–12 the curve to arm p+1, 13–16 up its other column,
   // 17 the tip of arm p+1 (the square before that player's lane and start).
   const W = 13, COL = [96, 82, 68, 54], LANE_R = [86, 72, 58, 44], TIP = 99;
-  const axis = (q) => Math.PI / 2 - (Math.PI / 2) * (((q - youSeat()) % 4 + 4) % 4);
+  const axis = (q) => Math.PI / 2 - (2 * Math.PI / N) * (((q - youSeat()) % N + N) % N);
+  // two or six: a round track (radius R), lanes going in from each start, homes between the lanes
+  const RING = () => (N === 6 ? { R: 97, hole: 2.7, lane: [84, 75, 66, 57], home: 74, nest: 4.2, m: 0.66 }
+                                 : { R: 84, hole: 4.2, lane: [70, 60, 50, 40], home: 58, nest: 5.5, m: 1 });
   const vec = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
   const add = (u, v, k) => [u[0] + v[0] * k, u[1] + v[1] * k];
   function armPoint(q, r, side) {                                     // side +1: toward the next arm, -1: back
@@ -25,7 +33,8 @@
     return add(vec(a, r), n, side * W);
   }
   function trackXY(sq) {
-    const p = Math.floor(sq / 18), k = sq % 18, q = (p + 1) % 4;
+    const p = Math.floor(sq / 18), k = sq % 18, q = (p + 1) % N;
+    if (N !== 4) return vec(axis(p) - (2 * Math.PI / N) * (k / 18), RING().R);
     if (k <= 3) return armPoint(p, COL[k], 1);
     if (k <= 12) {
       const P1 = armPoint(p, COL[3], 1), P2 = armPoint(q, COL[3], -1);
@@ -47,12 +56,14 @@
     return e;
   }
   function holeXY(o, r, i) {
+    const ring = N === 4 ? null : RING();
     if (r < 0) {                                                       // home: a 2 × 2 nest in his corner
-      const [cx, cy] = vec(axis(o) - Math.PI / 4, 93);
-      return [cx + (i % 2 ? 5.5 : -5.5), cy + (i < 2 ? -5.5 : 5.5)];
+      const [cx, cy] = ring ? vec(axis(o) + Math.PI / N, ring.home) : vec(axis(o) - Math.PI / 4, 93);
+      const d = ring ? ring.nest : 5.5;
+      return [cx + (i % 2 ? d : -d), cy + (i < 2 ? -d : d)];
     }
-    if (r >= TRACK) return vec(axis(o), LANE_R[r - TRACK]);           // his lane: down the middle of his arm
-    return trackXY((18 * o + r) % TRACK);
+    if (r >= TRACK()) return vec(axis(o), (ring ? ring.lane : LANE_R)[r - TRACK()]);   // his lane
+    return trackXY((18 * o + r) % TRACK());
   }
 
   function drawBoard(st) {
@@ -64,33 +75,35 @@
     const hole = svg("radialGradient", { id: "holeg", cx: "50%", cy: "40%", r: "60%" }, defs);
     svg("stop", { offset: "0", "stop-color": "#e7d3ae" }, hole);
     svg("stop", { offset: "1", "stop-color": "#b99a6c" }, hole);
-    for (let o = 0; o < 4; o++) {
+    for (let o = 0; o < N; o++) {
       const mg = svg("radialGradient", { id: `m${o}`, cx: "35%", cy: "30%", r: "70%" }, defs);
       svg("stop", { offset: "0", "stop-color": "#ffffff", "stop-opacity": ".9" }, mg);
       svg("stop", { offset: ".25", "stop-color": COLORS[o] }, mg);
       svg("stop", { offset: "1", "stop-color": "#000", "stop-opacity": ".85" }, mg);
     }
     svg("circle", { cx: 0, cy: 0, r: 107, class: "board-bg" }, b);
-    svg("circle", { cx: 0, cy: 0, r: 33, class: "center-disc" }, b);
+    svg("circle", { cx: 0, cy: 0, r: N === 6 ? 30 : 33, class: "center-disc" }, b);
     const t = svg("text", { x: 0, y: 0, class: "center-mark", id: "center-card" }, b); t.textContent = "جاكارو";
-    for (let sq = 0; sq < TRACK; sq++) {
+    const hr = N === 4 ? 4.2 : RING().hole;
+    for (let sq = 0; sq < TRACK(); sq++) {
       const owner = sq % 18 === 0 ? sq / 18 : -1;
       const [x, y] = trackXY(sq);
-      const h = svg("circle", { cx: x, cy: y, r: 4.2, class: `hole${owner >= 0 ? " start" : ""}` }, b);
+      const h = svg("circle", { cx: x, cy: y, r: hr, class: `hole${owner >= 0 ? " start" : ""}` }, b);
       if (owner >= 0) h.setAttribute("stroke", COLORS[owner]);
     }
-    for (let o = 0; o < 4; o++) {
+    for (let o = 0; o < N; o++) {
       for (let k = 0; k < 4; k++) {
-        const [x, y] = holeXY(o, 72 + k, 0);
-        svg("circle", { cx: x, cy: y, r: 4.6, class: "lane-hole", stroke: COLORS[o] }, b);
+        const [x, y] = holeXY(o, TRACK() + k, 0);
+        svg("circle", { cx: x, cy: y, r: hr + 0.4, class: "lane-hole", stroke: COLORS[o] }, b);
         const [hx, hy] = holeXY(o, -1, k);
-        svg("circle", { cx: hx, cy: hy, r: 4.6, class: "home-hole" }, b);
+        svg("circle", { cx: hx, cy: hy, r: hr + 0.4, class: "home-hole" }, b);
       }
     }
+    b.dataset.n = N; b.dataset.you = youSeat();
   }
 
   // each colour plays an animal: a falcon, a camel, a horse, a gazelle
-  const ANIMALS = ["🦅", "🐪", "🐎", "🦌"];
+  const ANIMALS = ["🦅", "🐪", "🐎", "🦌", "🦁", "🐆"];
   const CARD_HELP = {
     A: "يطلّع كره من البيت، او يمشي 1 او 11", K: "يطلّع كره، او يمشي 13 ويرجّع للبيت كل كره يعديها",
     Q: "يمشي 12", J: "يبدّل كرتك مع اي كره ثانيه بالمسار", "10": "يمشي 10",
@@ -100,6 +113,8 @@
   let lastPos = null, hopping = 0;
 
   function piece(b, o, x, y, extra) {
+    const k = N === 4 ? 1 : RING().m;
+    extra = Object.assign({}, extra, { scale: (extra.scale || 1) * k, shadow: (extra.shadow || 1) * k });
     const g = svg("g", { class: "marble-g" }, b);
     svg("ellipse", { cx: x, cy: y + 3.6, rx: 3.6 * (extra.shadow || 1), ry: 1.3 * (extra.shadow || 1), class: "shadow" }, g);
     const m = svg("circle", { cx: x, cy: y, r: 4.6 * (extra.scale || 1), class: "marble", fill: `url(#m${o})` }, g);
@@ -112,13 +127,14 @@
     const G = st.game, b = $("board");
     b.querySelectorAll(".marble-g").forEach((m) => m.remove());
     if (!G) return;
-    const moved = [];
-    for (let o = 0; o < 4; o++) {
+    const moved = [], killed = [];
+    for (let o = 0; o < N; o++) {
       for (let i = 0; i < 4; i++) {
         const [x, y] = holeXY(o, G.pos[o][i], i);
         const before = lastPos && lastPos[o][i];
         if (before !== undefined && before !== null && before !== G.pos[o][i]) {
           moved.push([o, i, holeXY(o, before, i), [x, y]]);
+          if (G.pos[o][i] < 0 && before >= 0) killed.push(o);
           continue;                                                  // drawn by the hop below
         }
         const [g, m] = piece(b, o, x, y, {});
@@ -130,7 +146,7 @@
       }
     }
     lastPos = G.pos.map((row) => row.slice());
-    if (moved.length) hop(b, moved);
+    if (moved.length) { hop(b, moved); A.sfx("card"); if (killed.length) setTimeout(() => A.sfx("burn"), 380); }
   }
 
   // a move in 3D: the piece lifts off, flies in an arc with its shadow shrinking, and lands
@@ -172,18 +188,36 @@
     box.hidden = !list.length && !sel;
   }
 
+  // the players around the board: one chip per chair, placed at its colour's start; chairs 5 and 6 (six players)
+  // wait in a row under the board until someone takes one
   function chips(st) {
-    const G = st.game;
-    for (let seat = 0; seat < 4; seat++) {
-      const box = document.querySelector(`.chip[data-pos="${POS[(seat - youSeat() + 4) % 4]}"]`);
-      box.innerHTML = ""; box.className = "chip";
+    const G = st.game, wrap = $("board-wrap"), extra = $("extra-seats");
+    wrap.querySelectorAll(".chip").forEach((c) => c.remove());
+    extra.innerHTML = "";
+    for (let seat = 0; seat < st.seats.length; seat++) {
       const p = st.seats[seat];
+      if (G && seat >= N) continue;
+      if (!p && G) continue;
+      if (seat >= N) {                                                 // lobby, chair 5 / 6: the row below
+        const b = el("button", "sit small", `${NAMES[seat]} • كرسي ${seat + 1}`);
+        b.style.borderColor = COLORS[seat];
+        b.onclick = () => { A.haptic(); A.send({ t: "sit", seat }); };
+        extra.append(b);
+        continue;
+      }
+      const a = axis(seat), cx = Math.cos(a), cy = Math.sin(a);
+      const box = el("div", `chip${Math.abs(cx) > 0.6 ? " side" : ""}`);
+      const wr = wrap.getBoundingClientRect(), br = $("board").getBoundingClientRect();
+      const rad = Math.min(br.width, br.height) / 2 + 18;              // just outside the board's rim
+      const mx = br.left - wr.left + br.width / 2, my = br.top - wr.top + br.height / 2;
+      box.style.left = `${Math.min(wr.width - 30, Math.max(30, mx + rad * cx))}px`;
+      box.style.top = `${Math.min(wr.height - 20, Math.max(20, my + rad * cy))}px`;
+      wrap.append(box);
       if (!p) {
-        if (!G) {
-          const b = el("button", "sit", st.you == null ? `اجلس • ${NAMES[seat]}` : NAMES[seat]);
-          b.onclick = () => { A.haptic(); A.send({ t: "sit", seat }); };
-          box.append(b);
-        }
+        const b = el("button", "sit", st.you == null ? `اجلس • ${NAMES[seat]}` : NAMES[seat]);
+        b.style.borderColor = COLORS[seat];
+        b.onclick = () => { A.haptic(); A.send({ t: "sit", seat }); };
+        box.append(b);
         continue;
       }
       const dot = el("span", "dot"); dot.style.background = COLORS[seat];
@@ -208,10 +242,17 @@
     }
   }
 
+  const PHRASES = ["السلام عليكم", "هلا والله", "يلا يلا", "العب بسرعه", "كفو يا شريك", "كفو", "شغل نظيف",
+                   "وش ذا اللعب", "حظ اوفر", "هاردلك", "مبروك", "نعيدها؟", "صبر صبر", "ههههه", "توكلنا على الله",
+                   "الله يعين", "لعبه حلوه", "اسف", "ما قصرت", "تبطي!"];
+  let lastTurnKey = "";
   function render(st) {
     const G = st.game;
-    if (!$("board").firstChild) drawBoard(st);
-    if (st._you !== st.you) { st._you = st.you; drawBoard(st); }
+    const n = players(st), b = $("board");
+    if (n !== N || !b.firstChild || b.dataset.you !== String(st.you != null && st.you < n ? st.you : 0)) {
+      N = n; lastPos = null; drawBoard(st);
+    }
+    $("target").textContent = `كرات بالامان من ${4 * Math.max(1, N / 2)}`;
     chips(st);
     const myTurn = G && G.turn === st.you && G.phase === "play";
     if (!myTurn || (sel && G.hand.indexOf(sel) < 0)) sel = null;
@@ -225,7 +266,10 @@
       box.append(b); box.hidden = false;
     } else showMoves(list);
     $("contract").textContent = !G ? "بانتظار اللاعبين" : myTurn ? (G.must_burn ? "ما عندك حركه • احرق ورقه" : (sel ? "اختار الكره" : "دورك • اختار ورقه")) : "";
-    $("center-note").textContent = !G ? (st.you == null ? "اختار لونك ( الاحمر والاصفر فريق، الازرق والاخضر فريق )" : "بانتظار باقي اللاعبين…") : "";
+    $("center-note").textContent = !G ? (st.you == null ? "اختار لونك\n( الكراسي 1 و3 و5 فريق، 2 و4 و6 فريق )\n2 او 4 او 6 لاعبين" : "بانتظار باقي اللاعبين…") : "";
+    const turnKey = G ? `${G.turn}.${(G.counts || []).join("")}` : "";
+    if (myTurn && turnKey !== lastTurnKey) { A.sfx("turn"); A.haptic("light"); }
+    lastTurnKey = turnKey;
     hand(st);
     const cc = $("center-card");
     if (cc) {                                                          // the last card played, in the middle
@@ -237,9 +281,10 @@
     if (G && G.last && JSON.stringify(G.last) !== lastMove) {
       lastMove = JSON.stringify(G.last);
       const who = st.seats[G.last.seat];
+      if (G.last.kind === "burn") A.sfx("pass");
       if (who && G.last.seat !== st.you) A.toast(`${who.name} ${G.last.kind === "burn" ? "حرق" : "لعب"} ${G.last.card.slice(0, -1)}`, 1400);
     }
   }
 
-  A.start({ render });
+  A.start({ render, phrases: PHRASES });
 })();
