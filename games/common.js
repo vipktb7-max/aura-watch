@@ -14,7 +14,9 @@
   const cut = body.indexOf("_");
   const roomId = (cut > 0 ? body.slice(0, cut) : body) || qs.get("room") || "";
   const tunnel = cut > 0 ? body.slice(cut + 1) : "";
-  const server = qs.get("api") || (tunnel ? `${tunnel}.trycloudflare.com` : location.host);
+  // a fixed address (servers.js, written from GAMES_URL when the page is published) beats the free tunnel's
+  const fixed = (window.AURA_SERVERS && window.AURA_SERVERS.games) || "";
+  const server = qs.get("api") || (tunnel ? `${tunnel}.trycloudflare.com` : (fixed || location.host));
   const init = (tg && tg.initData) || "";
   const guest = qs.get("guest") || "";
 

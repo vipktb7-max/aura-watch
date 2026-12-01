@@ -19,7 +19,9 @@
   const cut = start.indexOf("_");
   const roomId = (cut > 0 ? start.slice(0, cut) : start) || qs.get("room") || "";
   const tunnel = cut > 0 ? start.slice(cut + 1) : "";
-  const server = qs.get("api") || (tunnel ? `${tunnel}.trycloudflare.com` : location.host);
+  // a fixed address (servers.js, written from WATCH_URL when the page is published) beats the free tunnel's
+  const fixed = (window.AURA_SERVERS && window.AURA_SERVERS.watch) || "";
+  const server = qs.get("api") || (tunnel ? `${tunnel}.trycloudflare.com` : (fixed || location.host));
   const init = (tg && tg.initData) || "";
   const guest = qs.get("guest") || "";                 // local testing in a plain browser (server in dev mode)
 
