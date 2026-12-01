@@ -40,6 +40,11 @@
   function notice(text) { $("notice-text").textContent = text; $("notice").hidden = !text; }
   const hasVideo = () => !!(state && state.video && state.video.id);
 
+  // the eye at the top: who is watching, in a sheet over the page (no scrolling down)
+  $("eye").onclick = () => { $("viewers-box").hidden = false; };
+  $("viewers-close").onclick = () => { $("viewers-box").hidden = true; };
+  $("viewers-box").onclick = (e) => { if (e.target === $("viewers-box")) $("viewers-box").hidden = true; };
+
   // ---------------------------------------------------------------- the connection
   function connect() {
     if (!roomId) return notice("افتح الغرفة من زر «افتح المشاهدة» في القروب");

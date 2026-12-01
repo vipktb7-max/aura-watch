@@ -41,6 +41,14 @@ body {
   background: rgb(255 255 255 / 7%); border: 1px solid var(--line); color: var(--text); text-decoration: none; }
 .eye svg { width: 18px; height: 18px; fill: currentColor; opacity: .85; }
 .eye b { font-size: 13px; }
+button.eye { font: inherit; cursor: pointer; }
+.sheet-wrap { position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / 55%); display: flex; align-items: flex-end;
+  justify-content: center; }
+.sheet-wrap .sheet { width: 100%; max-width: 720px; max-height: 70vh; overflow: auto; padding: 14px 16px 18px;
+  border-radius: 20px 20px 0 0; background: #141729; border-top: 1px solid var(--line); animation: sheetup .22s ease both; }
+.sheet-wrap .sheet h2 { justify-content: center; }
+.sheet-wrap .btn.wide { width: 100%; margin-top: 12px; }
+@keyframes sheetup { from { transform: translateY(40px); opacity: 0; } }
 .sadu { height: 12px; border-radius: 3px; opacity: .95; margin-bottom: 14px;
   background:
     linear-gradient(135deg, var(--red) 25%, transparent 25%) 0 0 / 12px 12px,
