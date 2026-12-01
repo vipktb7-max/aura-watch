@@ -175,7 +175,11 @@
   const chat = el("section", null); chat.id = "chat"; chat.hidden = true;
   document.getElementById("app").append(fx, endbar, chat);
   chat.onclick = (e) => { if (e.target === chat) chat.hidden = true; };
+  let chatTab = "p";                                                 // the section he was on last time stays
+  try { chatTab = localStorage.getItem("aura-chat-tab") === "e" ? "e" : "p"; } catch (e) { /* private mode */ }
   function openChat(tab) {
+    chatTab = tab;
+    try { localStorage.setItem("aura-chat-tab", tab); } catch (e) { /* private mode */ }
     chat.innerHTML = "";
     const box = el("div", "sheet chat");
     const tabs = el("div", "tabs");                                  // two real sections: a switch on top
@@ -290,7 +294,7 @@
   const mkBtn = (icon, label) => { const b = el("button", "dk", icon); b.setAttribute("aria-label", label); dock.append(b); return b; };
   const chatBtn = mkBtn("💬", "شات"), micBtn = mkBtn("🎤", "مايك"), soundBtn = mkBtn(muted ? "🔇" : "🔊", "الصوت");
   const endBtn = mkBtn("⏻", "انهاء الجلسه");
-  chatBtn.onclick = () => openChat("p");
+  chatBtn.onclick = () => openChat(chatTab);
   micBtn.addEventListener("click", micTap);
   soundBtn.onclick = () => {
     muted = !muted; soundBtn.textContent = muted ? "🔇" : "🔊";
