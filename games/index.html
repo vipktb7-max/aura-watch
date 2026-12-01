@@ -2,95 +2,24 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <title>لعبة حكم</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Aura</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Reem+Kufi:wght@600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=2">
+  <style>html,body{margin:0;height:100%;background:#0b0d18;color:#8b8fb0;font:15px system-ui,sans-serif;display:grid;place-items:center}</style>
 </head>
-<body class="game-hokm">
-  <main id="app">
-    <header id="top">
-      <div class="brand" aria-label="Aura">
-        <svg class="mark" viewBox="0 0 48 40" aria-hidden="true">
-          <defs>
-            <linearGradient id="ag" x1="0" y1="0" x2=".7" y2="1">
-              <stop offset="0" stop-color="#e9ddff"/><stop offset=".35" stop-color="#a78bfa"/><stop offset="1" stop-color="#7c3aed"/>
-            </linearGradient>
-            <linearGradient id="ag2" x1="1" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#4c1d95"/>
-            </linearGradient>
-          </defs>
-          <g stroke-linejoin="round" stroke-width="2.2">
-            <path d="M3.5 37 L24 3.5 L28.8 11.3 L13.2 37 Z" fill="url(#ag2)" stroke="url(#ag2)"/>
-            <path d="M24 3.5 L44.5 37 L34.8 37 L19.2 11.3 Z" fill="url(#ag)" stroke="url(#ag)"/>
-          </g>
-          <path d="M39.5 2 L40.4 4.6 L43 5.5 L40.4 6.4 L39.5 9 L38.6 6.4 L36 5.5 L38.6 4.6 Z" fill="#f3e8ff"/>
-        </svg>
-        <span class="word">Aura</span>
-      </div>
-      <div class="game-name">حكم</div>
-      <button id="eye" class="eye" aria-label="المتفرجين">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.2A4.2 4.2 0 1 1 12 7.8a4.2 4.2 0 0 1 0 8.4Zm0-2.4a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"/></svg>
-        <b id="eye-n">0</b>
-      </button>
-    </header>
-    <div class="sadu" aria-hidden="true"></div>
-
-    <section id="bar">
-      <div class="team t0"><span class="tn" id="tn0">فريق ١</span><b id="s0">0</b><span class="qiyam">قيم <i id="q0">0</i></span></div>
-      <div id="mid">
-        <div id="contract">—</div>
-        <div id="target">الفوز من 54</div>
-      </div>
-      <div class="team t1"><span class="tn" id="tn1">فريق ٢</span><b id="s1">0</b><span class="qiyam">قيم <i id="q1">0</i></span></div>
-    </section>
-
-    <section id="table">
-      <div class="felt"><div class="felt-mark">حكم</div></div>
-      <div class="seat" data-pos="top"></div>
-      <div class="seat" data-pos="left"></div>
-      <div class="seat" data-pos="right"></div>
-      <div class="seat" data-pos="bottom"></div>
-      <div id="trick"></div>
-      <div id="center-note"></div>
-    </section>
-
-    <section id="bidding" hidden>
-      <div class="bid-title">دورك تطلب</div>
-      <div id="bid-nums" class="row"></div>
-      <div id="bid-suits" class="row"></div>
-      <div class="row">
-        <button id="bid-go" class="primary" disabled>اطلب</button>
-        <button id="bid-pass" class="ghost">طاف</button>
-      </div>
-    </section>
-
-    <button id="bound" class="primary wide" hidden>باوند ( كل الأكلات )</button>
-    <section id="hand"></section>
-    <div id="me-line"></div>
-    <div id="toast" hidden></div>
-
-    <section id="over" hidden>
-      <div class="trophy">🏆</div>
-      <div id="over-text"></div>
-      <div id="over-score"></div>
-      <div id="over-series"></div>
-      <button id="again" class="primary">نعيدها</button>
-      <button id="over-close" class="ghost">رجوع للقروب</button>
-    </section>
-
-    <section id="watchers" hidden>
-      <div class="sheet">
-        <div class="sheet-title">المتفرجين</div>
-        <div id="watch-list"></div>
-        <button id="watch-close" class="ghost wide">تم</button>
-      </div>
-    </section>
-
-    <div id="notice" hidden><span id="notice-text"></span></div>
-  </main>
-  <script src="app.js?v=2"></script>
+<body>
+  <div id="msg">لحظه…</div>
+  <script>
+    // every game's room id starts with its letter: open that game's own table (the query and Telegram's data go along)
+    (function () {
+      var tg = window.Telegram && window.Telegram.WebApp;
+      var start = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
+      var room = start.indexOf("g-") === 0 ? start.slice(2) : (new URLSearchParams(location.search).get("room") || "");
+      var dirs = { h: "hokm", b: "baloot", j: "jackaroo", c: "carrom" };
+      var dir = dirs[room.charAt(0)];
+      if (dir) location.replace(dir + "/" + location.search + location.hash);
+      else document.getElementById("msg").textContent = "افتح اللعبه من زر «العب» في القروب";
+    })();
+  </script>
 </body>
 </html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>لعبة جاكارو</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Reem+Kufi:wght@600;700&display=swap">
+  <link rel="stylesheet" href="../common.css?v=3">
+  <link rel="stylesheet" href="jackaroo.css?v=1">
+</head>
+<body class="game-jackaroo">
+  <main id="app">
+    <header id="top">
+      <div class="brand" aria-label="Aura">
+        <svg class="mark" viewBox="0 0 48 40" aria-hidden="true">
+          <defs>
+            <linearGradient id="ag" x1="0" y1="0" x2=".7" y2="1">
+              <stop offset="0" stop-color="#e9ddff"/><stop offset=".35" stop-color="#a78bfa"/><stop offset="1" stop-color="#7c3aed"/>
+            </linearGradient>
+            <linearGradient id="ag2" x1="1" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#4c1d95"/>
+            </linearGradient>
+          </defs>
+          <g stroke-linejoin="round" stroke-width="2.2">
+            <path d="M3.5 37 L24 3.5 L28.8 11.3 L13.2 37 Z" fill="url(#ag2)" stroke="url(#ag2)"/>
+            <path d="M24 3.5 L44.5 37 L34.8 37 L19.2 11.3 Z" fill="url(#ag)" stroke="url(#ag)"/>
+          </g>
+          <path d="M39.5 2 L40.4 4.6 L43 5.5 L40.4 6.4 L39.5 9 L38.6 6.4 L36 5.5 L38.6 4.6 Z" fill="#f3e8ff"/>
+        </svg>
+        <span class="word">Aura</span>
+      </div>
+      <div class="game-name">جاكارو</div>
+      <button id="eye" class="eye" aria-label="المتفرجين">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.2A4.2 4.2 0 1 1 12 7.8a4.2 4.2 0 0 1 0 8.4Zm0-2.4a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"/></svg>
+        <b id="eye-n">0</b>
+      </button>
+    </header>
+    <div class="sadu" aria-hidden="true"></div>
+
+    <section id="bar">
+      <div class="team t0"><span class="tn" id="tn0">فريق ١</span><b id="s0">0</b><span class="qiyam">قيم <i id="q0">0</i></span></div>
+      <div id="mid">
+        <div id="contract">—</div>
+        <div id="target">كرات بالامان من 8</div>
+      </div>
+      <div class="team t1"><span class="tn" id="tn1">فريق ٢</span><b id="s1">0</b><span class="qiyam">قيم <i id="q1">0</i></span></div>
+    </section>
+
+    <section id="board-wrap">
+      <div class="chip" data-pos="top"></div>
+      <div class="chip" data-pos="left"></div>
+      <div class="chip" data-pos="right"></div>
+      <div class="chip" data-pos="bottom"></div>
+      <svg id="board" viewBox="-110 -110 220 220" aria-label="لوح جاكارو"></svg>
+      <div id="center-note"></div>
+    </section>
+
+    <section id="moves" hidden></section>
+    <section id="hand"></section>
+    <div id="me-line"></div>
+    <div id="toast" hidden></div>
+
+    <section id="over" hidden>
+      <div class="trophy">🏆</div>
+      <div id="over-text"></div>
+      <div id="over-score"></div>
+      <div id="over-series"></div>
+      <button id="again" class="primary">نعيدها</button>
+      <button id="over-close" class="ghost">رجوع للقروب</button>
+    </section>
+
+    <section id="watchers" hidden>
+      <div class="sheet">
+        <div class="sheet-title">المتفرجين</div>
+        <div id="watch-list"></div>
+        <button id="watch-close" class="ghost wide">تم</button>
+      </div>
+    </section>
+
+    <div id="notice" hidden><span id="notice-text"></span></div>
+  </main>
+  <script src="../common.js?v=3"></script>
+  <script src="../cards.js?v=3"></script>
+  <script src="jackaroo.js?v=1"></script>
+</body>
+</html>

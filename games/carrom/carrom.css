@@ -1,0 +1,35 @@
+/* «كيرم»: a light plywood board in a dark wooden frame, black net pockets, the red queen, ivory striker. */
+#board-wrap { position: relative; flex: 1; min-height: 300px; display: grid; place-items: center; }
+#board { width: min(calc(100% - 96px), 420px); aspect-ratio: 1; touch-action: none;
+  filter: drop-shadow(0 16px 30px rgb(0 0 0 / 55%)); }
+.frame { fill: #3b2212; }
+.ply { fill: url(#ply); }
+.pocket { fill: #0d0905; stroke: #2a170b; stroke-width: .6; }
+.mark { fill: none; stroke: #7a2a1e; stroke-width: .35; }
+.mark-fill { fill: #b3382a; opacity: .8; }
+.piece { stroke: rgb(0 0 0 / 35%); stroke-width: .25; }
+.piece.w { fill: #f4ead2; }
+.piece.b { fill: #2a2522; }
+.piece.q { fill: #d12d3a; }
+.ring-in { fill: none; stroke: rgb(0 0 0 / 18%); stroke-width: .3; }
+.striker { fill: url(#ivory); stroke: #1f4fa8; stroke-width: .5; }
+.aimline { stroke: #fff; stroke-width: .45; stroke-dasharray: 1.2 1; opacity: .9; }
+.chip { position: absolute; display: flex; align-items: center; gap: 6px; font-size: 12px; z-index: 2; padding: 3px 8px 3px 4px;
+  border-radius: 20px; background: rgb(0 0 0 / 35%); border: 1px solid var(--line); max-width: 46%; }
+.chip[data-pos="top"] { top: 0; left: 50%; transform: translateX(-50%); }
+.chip[data-pos="bottom"] { bottom: 0; left: 50%; transform: translateX(-50%); }
+.chip[data-pos="left"] { left: 0; top: 50%; transform: translateY(-50%); flex-direction: column; max-width: 46px; padding: 6px 4px;
+  border-radius: 14px; text-align: center; }
+.chip[data-pos="right"] { right: 0; top: 50%; transform: translateY(-50%); flex-direction: column; max-width: 46px; padding: 6px 4px;
+  border-radius: 14px; text-align: center; }
+.chip .avatar { width: 30px; height: 30px; font-size: 13px; border-width: 2px; }
+.chip .ring { inset: -5px; width: 40px; height: 40px; }
+.chip.turn { border-color: var(--gold); box-shadow: 0 0 12px rgb(233 185 73 / 45%); }
+.chip .name { max-width: 90px; font-size: 11px; }
+.chip .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1px solid #0006; }
+.chip .sit { padding: 6px 8px; }
+#aim { text-align: center; font-size: 12px; color: var(--hint); }
+#aim input { width: 80%; accent-color: var(--gold); }
+.aim-tip { font-size: 11px; }
+#center-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
+  font-size: 12px; color: #3b2212; max-width: 40%; font-weight: 700; }

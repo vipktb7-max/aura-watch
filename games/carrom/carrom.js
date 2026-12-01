@@ -1,0 +1,176 @@
+// «كيرم» board: plywood, pockets, the pieces; your baseline at the bottom. On your turn: slide the striker along
+// your line, then pull back from it like a slingshot (direction and power) and let go. The server runs the shot;
+// everyone watches the same frames.
+(function () {
+  "use strict";
+  const A = window.Aura;
+  const { $, el } = A;
+  const NS = "http://www.w3.org/2000/svg";
+  const COLORS = ["#f4ead2", "#2a2522"];
+  let G0 = null, playing = null, shownAnim = 0, aim = null;
+
+  function svg(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.append(e);
+    return e;
+  }
+  const geo = () => (A.st && A.st.game && A.st.game.geo) || { half: 37, pocket_r: 2.25, piece_r: 1.59, striker_r: 2.06, base_y: 26.3, base_half: 23 };
+
+  function board(G) {
+    const b = $("board"); b.innerHTML = "";
+    const g = geo(), H = g.half;
+    const defs = svg("defs", {}, b);
+    const ply = svg("linearGradient", { id: "ply", x1: 0, y1: 0, x2: 1, y2: 1 }, defs);
+    svg("stop", { offset: 0, "stop-color": "#f3dcb0" }, ply);
+    svg("stop", { offset: 1, "stop-color": "#e2c08a" }, ply);
+    const iv = svg("radialGradient", { id: "ivory" }, defs);
+    svg("stop", { offset: 0, "stop-color": "#ffffff" }, iv);
+    svg("stop", { offset: 1, "stop-color": "#d8e4ff" }, iv);
+    svg("rect", { x: -H - 6, y: -H - 6, width: 2 * H + 12, height: 2 * H + 12, rx: 3, class: "frame" }, b);
+    const world = svg("g", { id: "world", transform: `rotate(${-90 * ((G && G.you_side) || 0)})` }, b);
+    svg("rect", { x: -H, y: -H, width: 2 * H, height: 2 * H, class: "ply" }, world);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      svg("circle", { cx: sx * (H - g.pocket_r), cy: sy * (H - g.pocket_r), r: g.pocket_r, class: "pocket" }, world);
+      svg("line", { x1: sx * (H - 10), y1: sy * (H - 10), x2: sx * (H - 4.5), y2: sy * (H - 4.5), class: "mark" }, world);
+    }
+    svg("circle", { cx: 0, cy: 0, r: 8.5, class: "mark" }, world);
+    svg("circle", { cx: 0, cy: 0, r: 1.6, class: "mark-fill" }, world);
+    for (let s = 0; s < 4; s++) {                                      // the four baselines with their end circles
+      const gl = svg("g", { transform: `rotate(${90 * s})` }, world);
+      for (const dy of [-1.6, 1.6]) svg("line", { x1: -g.base_half, y1: g.base_y + dy, x2: g.base_half, y2: g.base_y + dy, class: "mark" }, gl);
+      for (const sx of [-1, 1]) svg("circle", { cx: sx * g.base_half, cy: g.base_y, r: 1.6, class: "mark-fill" }, gl);
+    }
+    svg("g", { id: "pieces" }, world);
+    svg("g", { id: "aimg" }, b);
+  }
+
+  function drawPieces(list, striker) {
+    const g = geo(), box = $("pieces"); if (!box) return;
+    box.innerHTML = "";
+    for (const p of list) {
+      if (p.in) continue;
+      const c = svg("circle", { cx: p.x, cy: p.y, r: g.piece_r, class: `piece ${p.k}`, "data-id": p.id }, box);
+      svg("circle", { cx: p.x, cy: p.y, r: g.piece_r * 0.62, class: "ring-in" }, box);
+      c.dataset.id = p.id;
+    }
+    if (striker) svg("circle", { cx: striker[0], cy: striker[1], r: g.striker_r, class: "striker", id: "striker-w" }, box);
+  }
+
+  // ---------------------------------------------------------------- playing back a shot's frames
+  function animate(G) {
+    const an = G.anim;
+    if (!an || an.id === shownAnim) return false;
+    shownAnim = an.id;
+    if (playing) cancelAnimationFrame(playing);
+    const pos = {};
+    for (const k in an.start) pos[k] = an.start[k].slice();
+    pos["-1"] = an.striker.slice();
+    const kinds = {}; for (const p of G.pieces) kinds[p.id] = p.k;
+    let f = 0, last = 0;
+    const step = (t) => {
+      if (t - last >= 33) {
+        last = t;
+        const fr = an.frames[f++];
+        if (fr) for (const [id, x, y] of fr) { if (x === null) delete pos[id]; else pos[id] = [x, y]; }
+        const list = Object.keys(pos).filter((k) => k !== "-1").map((k) => ({ id: +k, k: kinds[k], x: pos[k][0], y: pos[k][1], in: false }));
+        drawPieces(list, pos["-1"]);
+        if (f >= an.frames.length) { playing = null; render(A.st); return; }
+      }
+      playing = requestAnimationFrame(step);
+    };
+    playing = requestAnimationFrame(step);
+    return true;
+  }
+
+  // ---------------------------------------------------------------- aiming (your own frame = the screen)
+  function myTurn() { const st = A.st, G = st && st.game; return !!(G && G.turn === st.you && G.phase === "play" && !playing); }
+  function strikerPos() { const g = geo(); return [(+$("place").value / 100) * g.base_half, g.base_y]; }
+  function toSvg(e) {
+    const b = $("board"), pt = b.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    return pt.matrixTransform(b.getScreenCTM().inverse());
+  }
+  function drawAim() {
+    const box = $("aimg"); box.innerHTML = "";
+    if (!myTurn()) return;
+    const [sx, sy] = strikerPos();
+    svg("circle", { cx: sx, cy: sy, r: geo().striker_r, class: "striker" }, box);
+    if (aim) {
+      const dx = sx - aim.x, dy = sy - aim.y, len = Math.hypot(dx, dy) || 1;
+      const pw = Math.min(1, len / 30);
+      svg("line", { x1: sx, y1: sy, x2: sx + dx / len * (10 + 40 * pw), y2: sy + dy / len * (10 + 40 * pw), class: "aimline" }, box);
+      $("contract").textContent = `القوه ${Math.round(pw * 100)}%`;
+    }
+  }
+  $("board").addEventListener("pointerdown", (e) => { if (!myTurn()) return; aim = toSvg(e); $("board").setPointerCapture(e.pointerId); drawAim(); });
+  $("board").addEventListener("pointermove", (e) => { if (!aim) return; aim = toSvg(e); drawAim(); });
+  $("board").addEventListener("pointerup", () => {
+    if (!aim || !myTurn()) { aim = null; return; }
+    const [sx, sy] = strikerPos();
+    const dx = sx - aim.x, dy = sy - aim.y, len = Math.hypot(dx, dy);
+    aim = null;
+    if (len < 2) return drawAim();
+    A.haptic("heavy");
+    A.send({ t: "shot", place: +$("place").value / 100, angle: Math.atan2(dx, -dy), power: Math.min(1, len / 30) });
+  });
+  $("place").addEventListener("input", drawAim);
+
+  function chips(st) {
+    // before the game: seat 1 at the bottom, seat 2 facing it, 3 and 4 at the sides; during it: by board side
+    const G = st.game, POS = ["bottom", "left", "top", "right"], LOBBY = ["bottom", "top", "left", "right"];
+    document.querySelectorAll(".chip").forEach((c) => { c.innerHTML = ""; c.className = "chip"; });
+    for (let seat = 0; seat < 4; seat++) {
+      const p = st.seats[seat];
+      let pos = LOBBY[seat];
+      if (G) {
+        const side = G.sides[String(seat)];
+        if (side === undefined) continue;
+        pos = POS[((side - G.you_side) % 4 + 4) % 4];
+      }
+      const box = document.querySelector(`.chip[data-pos="${pos}"]`);
+      if (!p) {
+        if (!G) {
+          const b = el("button", "sit", `كرسي ${seat + 1}`);
+          b.onclick = () => { A.haptic(); A.send({ t: "sit", seat }); };
+          box.append(b);
+        }
+        continue;
+      }
+      const av = A.avatar(p);
+      if (G && G.turn === seat && G.phase !== "over") { box.classList.add("turn"); av.append(A.ring()); }
+      const dot = el("span", "dot"); dot.style.background = COLORS[seat % 2];
+      box.append(av, dot, el("span", "name", (seat === st.you ? "انت" : p.name) + (p.bot ? " 🤖" : "")));
+    }
+  }
+
+  function render(st) {
+    const G = st.game;
+    if (G && G.you_side !== G0) { G0 = G.you_side; board(G); }
+    if (!$("pieces")) board(G);
+    chips(st);
+    $("start").textContent = "ابدأ ( ثنين )";
+    if (!G) {
+      drawPieces([], null);
+      $("contract").textContent = "بانتظار اللاعبين";
+      $("center-note").textContent = st.you == null ? "اختار كرسي • ثنين (كرسي 1 و2) او اربعه" : "";
+      $("aim").hidden = true;
+      return;
+    }
+    $("center-note").textContent = "";
+    if (!animate(G) && !playing) drawPieces(G.pieces, null);
+    const mine = G.turn === st.you && G.phase === "play";
+    $("aim").hidden = !mine;
+    const team = G.turn % 2, color = team === 0 ? "الابيض" : "الاسود";
+    const q = G.queen === "covered" ? ` • الملكه لـ${A.teamName(G.queen_team)}` : G.queen === "pending" ? " • غطّ الملكه!" : "";
+    if (!aim) $("contract").textContent = `${mine ? "دورك" : "الدور"} • ${color} ${G.pocketed[team === 0 ? "w" : "b"]}/9${q}`;
+    drawAim();
+    if (G.last && G.last.note && G.last.note.length && G.anim && G.anim.id !== render._noted) {
+      render._noted = G.anim.id; setTimeout(() => A.toast(G.last.note.join("\n"), 2200), 1200);
+    }
+  }
+
+  A.start({
+    render,
+    result: (L) => { if (L && L.board != null) A.toast(`${A.teamName(L.board)} فاز باللوح +${L.points}`, 3000); },
+  });
+})();

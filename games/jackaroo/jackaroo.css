@@ -1,0 +1,36 @@
+/* «جاكارو»: a polished wooden board, holes cut in it, glass marbles in four colours, the Sadu band above. */
+#board-wrap { position: relative; flex: 1; min-height: 300px; display: grid; place-items: center; }
+#board { width: min(100%, 420px); aspect-ratio: 1; filter: drop-shadow(0 16px 30px rgb(0 0 0 / 55%)); }
+.board-bg { fill: url(#wood); stroke: #3a2212; stroke-width: 3; }
+.ring-line { fill: none; stroke: rgb(0 0 0 / 22%); stroke-width: 9; }
+.hole { fill: #3b2414; stroke: rgb(255 255 255 / 12%); stroke-width: .6; }
+.hole.start { stroke-width: 1.6; }
+.lane-hole { fill: #2e1b0f; stroke-width: 1.2; }
+.home-hole { fill: #2e1b0f; }
+.marble { stroke: rgb(0 0 0 / 45%); stroke-width: .8; transition: cx .35s ease, cy .35s ease; }
+.marble.can { stroke: #fff; stroke-width: 1.8; animation: pulse 1s ease-in-out infinite; cursor: pointer; }
+@keyframes pulse { 50% { stroke-width: 3; } }
+.center-mark { font: 700 16px "Reem Kufi", serif; fill: rgb(58 34 18 / 45%); text-anchor: middle; dominant-baseline: middle; }
+.chip { position: absolute; display: flex; align-items: center; gap: 6px; font-size: 12px; z-index: 2; padding: 3px 8px 3px 4px;
+  border-radius: 20px; background: rgb(0 0 0 / 35%); border: 1px solid var(--line); max-width: 46%; }
+.chip[data-pos="top"] { top: 0; left: 50%; transform: translateX(-50%); }
+.chip[data-pos="bottom"] { bottom: 0; left: 50%; transform: translateX(-50%); }
+.chip[data-pos="left"] { left: 0; top: 50%; transform: translateY(-50%); }
+.chip[data-pos="right"] { right: 0; top: 50%; transform: translateY(-50%); }
+.chip .avatar { width: 30px; height: 30px; font-size: 13px; border-width: 2px; }
+.chip .ring { inset: -5px; width: 40px; height: 40px; }
+.chip.turn { border-color: var(--gold); box-shadow: 0 0 12px rgb(233 185 73 / 45%); }
+.chip .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.chip .name { max-width: 90px; }
+.chip .sit { padding: 6px 8px; }
+#moves { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+#moves button { background: rgb(255 255 255 / 8%); border: 1px solid var(--line); padding: 8px 10px; font-size: 13px; }
+#moves .burn { background: rgb(200 16 46 / 25%); border-color: rgb(200 16 46 / 50%); }
+#hand .card.sel { transform: translateY(-16px); box-shadow: 0 0 0 3px var(--gold), 0 6px 16px #0008; }
+#center-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
+  font-size: 12px; color: #fff; text-shadow: 0 1px 3px #000; max-width: 40%; }
+/* the side players stand beside the board, stacked, so no hole is covered */
+#board { width: min(calc(100% - 96px), 400px); }
+.chip[data-pos="left"], .chip[data-pos="right"] { flex-direction: column; gap: 3px; padding: 6px 4px; border-radius: 14px;
+  max-width: 46px; text-align: center; }
+.chip[data-pos="left"] .name, .chip[data-pos="right"] .name { max-width: 44px; font-size: 10px; white-space: normal; line-height: 1.2; }

@@ -1,0 +1,2 @@
+/* «حكم»: the majlis table in common.css is this game's own look (green felt, wooden rim, Sadu band, gold). */
+body.game-hokm { --felt-a: #1f7a4d; --felt-b: #11573a; --felt-c: #0b3f2a; }

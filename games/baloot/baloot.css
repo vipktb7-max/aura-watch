@@ -1,0 +1,7 @@
+/* «بلوت»: a deep red majlis carpet for felt, the same Sadu band and gold. */
+body.game-baloot { --felt-a: #8a1c2b; --felt-b: #5e1220; --felt-c: #3a0a14; }
+body.game-baloot .felt::after { border-color: rgb(233 185 73 / 35%); }
+.faceup { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; text-align: center; }
+.faceup .card { margin: 0 auto 4px; }
+.faceup > span { font-size: 11px; color: #f7e7c0; text-shadow: 0 1px 2px #000a; }
+.mode-badge { display: inline-block; padding: 1px 8px; border-radius: 8px; background: rgb(233 185 73 / 22%); color: var(--gold); }
