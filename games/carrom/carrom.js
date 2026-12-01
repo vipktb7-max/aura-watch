@@ -67,16 +67,25 @@
     for (const k in an.start) pos[k] = an.start[k].slice();
     pos["-1"] = an.striker.slice();
     const kinds = {}; for (const p of G.pieces) kinds[p.id] = p.k;
-    let f = 0, last = 0;
+    const snaps = [Object.assign({}, pos)];                          // every position at each of the server's frames
+    for (const fr of an.frames) {
+      const s = Object.assign({}, snaps[snaps.length - 1]);
+      for (const [id, x, y] of fr) { if (x === null) delete s[id]; else s[id] = [x, y]; }
+      snaps.push(s);
+    }
+    const GAP = 1000 / 30;
+    let t0 = null;
     const step = (t) => {
-      if (t - last >= 33) {
-        last = t;
-        const fr = an.frames[f++];
-        if (fr) for (const [id, x, y] of fr) { if (x === null) delete pos[id]; else pos[id] = [x, y]; }
-        const list = Object.keys(pos).filter((k) => k !== "-1").map((k) => ({ id: +k, k: kinds[k], x: pos[k][0], y: pos[k][1], in: false }));
-        drawPieces(list, pos["-1"]);
-        if (f >= an.frames.length) { playing = null; render(A.st); return; }
+      if (t0 === null) t0 = t;
+      const e = (t - t0) / GAP, i = Math.floor(e), a = e - i;
+      if (i >= snaps.length - 1) { playing = null; render(A.st); return; }
+      const now = snaps[i], next = snaps[i + 1], at = {};
+      for (const k in now) {
+        const p = now[k], q = next[k];
+        at[k] = q ? [p[0] + (q[0] - p[0]) * a, p[1] + (q[1] - p[1]) * a] : p;
       }
+      const list = Object.keys(at).filter((k) => k !== "-1").map((k) => ({ id: +k, k: kinds[k], x: at[k][0], y: at[k][1], in: false }));
+      drawPieces(list, at["-1"]);
       playing = requestAnimationFrame(step);
     };
     playing = requestAnimationFrame(step);
@@ -139,7 +148,7 @@
       const av = A.avatar(p);
       if (G && G.turn === seat && G.phase !== "over") { box.classList.add("turn"); av.append(A.ring()); }
       const dot = el("span", "dot"); dot.style.background = COLORS[seat % 2];
-      box.append(av, dot, el("span", "name", (seat === st.you ? "انت" : p.name) + (p.bot ? " 🤖" : "")));
+      box.append(av, dot, el("span", "name", (seat === st.you ? "انت" : p.name) + (p.ai ? " • AI" : "")));
     }
   }
 

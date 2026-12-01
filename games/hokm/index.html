@@ -7,8 +7,8 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Reem+Kufi:wght@600;700&display=swap">
-  <link rel="stylesheet" href="../common.css?v=3">
-  <link rel="stylesheet" href="hokm.css?v=3">
+  <link rel="stylesheet" href="../common.css?v=7">
+  <link rel="stylesheet" href="hokm.css?v=4">
 </head>
 <body class="game-hokm">
   <main id="app">
@@ -56,10 +56,11 @@
       <div class="seat" data-pos="bottom"></div>
       <div id="trick"></div>
       <div id="center-note"></div>
+      <div id="trump-badge" hidden></div>
     </section>
 
     <section id="bidding" hidden>
-      <div class="bid-title">دورك تطلب</div>
+      <div class="bid-title">دورك تطلب <small>( الحكم ما يبين لين يطوفون الكل )</small></div>
       <div id="bid-nums" class="row"></div>
       <div id="bid-suits" class="row"></div>
       <div class="row">
@@ -93,8 +94,8 @@
     <div id="notice" hidden><span id="notice-text"></span></div>
   </main>
   <script src="../../servers.js"></script>
-  <script src="../common.js?v=4"></script>
-  <script src="../cards.js?v=3"></script>
-  <script src="hokm.js?v=3"></script>
+  <script src="../common.js?v=8"></script>
+  <script src="../cards.js?v=5"></script>
+  <script src="hokm.js?v=4"></script>
 </body>
 </html>

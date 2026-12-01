@@ -125,7 +125,7 @@
       const av = A.avatar(p);
       if (G && G.turn === seat && G.phase !== "over") { box.classList.add("turn"); av.append(A.ring()); }
       const dot = el("span", "dot"); dot.style.background = COLORS[q];
-      box.append(av, dot, el("span", "name", (seat === st.you ? "انت" : p.name) + (p.bot ? " 🤖" : "")));
+      box.append(av, dot, el("span", "name", (seat === st.you ? "انت" : p.name) + (p.ai ? " • AI" : "")));
     }
   }
 

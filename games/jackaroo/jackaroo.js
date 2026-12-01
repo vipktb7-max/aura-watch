@@ -190,7 +190,7 @@
       const av = A.avatar(p);
       if (G && G.turn === seat && G.phase !== "over") { box.classList.add("turn"); av.append(A.ring()); }
       const count = G ? ` • ${G.counts[seat]}🂠` : "";
-      box.append(av, dot, el("span", "name", (seat === st.you ? "انت" : p.name) + (p.bot ? " 🤖" : "") + count));
+      box.append(av, dot, el("span", "name", (seat === st.you ? "انت" : p.name) + (p.ai ? " • AI" : "") + count));
     }
   }
 
