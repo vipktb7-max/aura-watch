@@ -6,12 +6,13 @@
   <title>غرفة مشاهدة</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&display=swap">
-  <link rel="stylesheet" href="static/style.css?v=14">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Reem+Kufi:wght@600;700&display=swap">
+  <link rel="stylesheet" href="static/style.css?v=15">
 </head>
 <body>
   <main id="app">
-    <header class="brand" aria-label="Aura">
+    <header id="top">
+      <div class="brand" aria-label="Aura">
       <svg class="mark" viewBox="0 0 48 40" aria-hidden="true">
         <defs>
           <linearGradient id="aura-g" x1="0" y1="0" x2=".7" y2="1">
@@ -28,7 +29,14 @@
         <path d="M39.5 2 L40.4 4.6 L43 5.5 L40.4 6.4 L39.5 9 L38.6 6.4 L36 5.5 L38.6 4.6 Z" fill="#f3e8ff"/>
       </svg>
       <span class="word">Aura</span>
+      </div>
+      <div class="game-name">مشاهده</div>
+      <a id="eye" class="eye" href="#viewers-box" aria-label="الموجودين">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.2A4.2 4.2 0 1 1 12 7.8a4.2 4.2 0 0 1 0 8.4Zm0-2.4a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"/></svg>
+        <b id="eye-n">0</b>
+      </a>
     </header>
+    <div class="sadu" aria-hidden="true"></div>
 
     <form id="search-box" class="search" hidden>
       <input id="search" type="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث في يوتيوب">
@@ -93,7 +101,7 @@
       <ol id="episodes" class="episodes"></ol>
     </section>
 
-    <section class="card">
+    <section class="card" id="viewers-box">
       <h2>الموجودين <span id="count" class="count">0</span></h2>
       <ul id="viewers" class="viewers"></ul>
     </section>
@@ -113,6 +121,6 @@
     </div>
   </main>
   <script src="servers.js"></script>
-  <script src="static/app.js?v=18"></script>
+  <script src="static/app.js?v=19"></script>
 </body>
 </html>

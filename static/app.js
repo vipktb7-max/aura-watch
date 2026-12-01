@@ -228,6 +228,7 @@
   function renderViewers(s) {
     $("count").textContent = s.viewers.length;
     $("vcount-n").textContent = s.viewers.length;
+    if ($("eye-n")) $("eye-n").textContent = s.viewers.length;
     $("viewers").replaceChildren(...s.viewers.map((v) => {
       const li = document.createElement("li");
       const av = document.createElement("span"); av.className = "avatar"; av.textContent = (v.name || "?").trim().charAt(0);

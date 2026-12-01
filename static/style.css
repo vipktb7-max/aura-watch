@@ -1,4 +1,5 @@
-/* Watch room: Aura's own look (dark night blue with purple light), the same in every Telegram theme. */
+/* Watch room: Aura's own look, the same frame as the games (the Aura logo, the room's name in gold, the eye with
+   who is here, the Sadu band), dark night blue with purple light, the same in every Telegram theme. */
 :root {
   --bg: #0b0d18;
   --card: rgb(255 255 255 / 3.5%);
@@ -9,6 +10,8 @@
   --danger: #f05462;
   --line: rgb(255 255 255 / 9%);
   --radius: 16px;
+  --gold: #e9b949;
+  --red: #c8102e;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }     /* the page hides parts (host controls, notices) with «hidden» */
@@ -26,7 +29,28 @@ body {
 }
 #app { max-width: 720px; margin: 0 auto; padding: 14px 16px 18px; }
 
-/* the Aura logo: the purple mark and the word, in the middle (again, smaller, at the foot) */
+/* the top, as in the games: the logo, the room's name in gold, the eye (who is here); the Sadu band under it */
+#top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: 2px 0 8px; }
+#top .brand { margin: 0; justify-self: end; gap: 6px; }
+#top .brand::before { width: 120px; height: 40px; }
+#top .brand .mark { width: 26px; height: 22px; }
+#top .brand .word { font-size: 19px; letter-spacing: 1px; }
+.game-name { font: 700 20px/1 "Reem Kufi", system-ui, sans-serif; color: var(--gold); letter-spacing: 1px;
+  text-shadow: 0 2px 10px rgb(233 185 73 / 35%); padding: 0 14px; }
+.eye { justify-self: start; display: flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 20px;
+  background: rgb(255 255 255 / 7%); border: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.eye svg { width: 18px; height: 18px; fill: currentColor; opacity: .85; }
+.eye b { font-size: 13px; }
+.sadu { height: 12px; border-radius: 3px; opacity: .95; margin-bottom: 14px;
+  background:
+    linear-gradient(135deg, var(--red) 25%, transparent 25%) 0 0 / 12px 12px,
+    linear-gradient(225deg, var(--red) 25%, transparent 25%) 0 0 / 12px 12px,
+    linear-gradient(315deg, #f1e6d0 25%, transparent 25%) 6px 0 / 12px 12px,
+    linear-gradient(45deg, #f1e6d0 25%, transparent 25%) 6px 0 / 12px 12px,
+    linear-gradient(90deg, #111 0 50%, #2a1a12 50%) 0 0 / 24px 12px; }
+h2 { font-family: "Reem Kufi", system-ui, sans-serif; color: var(--gold); }
+
+/* the Aura logo: the purple mark and the word (again, at the foot) */
 .brand { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 11px;
   direction: ltr; margin: 6px 0 20px; }
 .brand::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 230px; height: 74px;
@@ -55,7 +79,7 @@ h1 { font-size: 17px; line-height: 1.4; margin: 0; display: -webkit-box; -webkit
 .frame { position: absolute; inset: 0; overflow: hidden; }
 .frame iframe, #player { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
 .join { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; display: flex; align-items: center;
-  gap: 10px; padding: 12px 22px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-text);
+  gap: 10px; padding: 12px 22px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #9b6cff, #7c3aed); color: var(--accent-text);
   font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 6px 24px rgb(0 0 0 / 35%); }
 .join-icon { font-size: 13px; }
 /* fullscreen inside Telegram: the video fills the screen; an upright phone shows it sideways, like YouTube */
@@ -73,7 +97,7 @@ body.full .stage { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh
 .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .btn { min-height: 44px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text);
   font: inherit; font-weight: 600; cursor: pointer; }
-.btn.primary { background: var(--accent); color: var(--accent-text); }
+.btn.primary { background: linear-gradient(180deg, #9b6cff, #7c3aed); color: var(--accent-text); box-shadow: 0 6px 18px rgb(124 58 237 / 40%); font-weight: 700; }
 .btn.danger { color: var(--danger); }
 .btn:disabled { opacity: .45; cursor: default; }
 
