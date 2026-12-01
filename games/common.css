@@ -169,14 +169,20 @@ button:disabled { opacity: .4; cursor: default; }
   30%, 80% { transform: translate(-50%, -100%) scale(1); opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -170%) scale(.9); } }
 #chat { position: absolute; inset: 0; z-index: 26; background: rgb(0 0 0 / 50%); display: flex; align-items: flex-end; }
 .sheet.chat { max-height: 58%; }
-.chat .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-.chat .tabs button { flex: 1; background: rgb(255 255 255 / 7%); border: 1px solid var(--line); }
-.chat .tabs button.on { background: var(--accent); border-color: var(--accent); }
+.chat .tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 14px; background: rgb(0 0 0 / 35%);
+  border: 1px solid var(--line); }
+.chat .tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 6px;
+  border-radius: 10px; background: transparent; color: var(--hint); font-weight: 700; }
+.chat .tabs button .ti { font-size: 18px; }
+.chat .tabs button.on { background: linear-gradient(180deg, #9b6cff, #7c3aed); color: #fff; box-shadow: 0 4px 12px rgb(124 58 237 / 45%); }
+.chat .panel { padding: 10px; border-radius: 14px; background: rgb(255 255 255 / 4%); border: 1px solid var(--line); }
+.chat .panel-title { font-size: 11px; color: var(--hint); margin: 0 2px 8px; }
 .chat .grid { display: grid; gap: 6px; }
 .chat .grid.emojis { grid-template-columns: repeat(6, 1fr); }
-.chat .grid.emojis button { font-size: 26px; padding: 6px 0; background: rgb(255 255 255 / 5%); }
+.chat .grid.emojis button { font-size: 26px; padding: 6px 0; background: rgb(255 255 255 / 6%); border-radius: 12px; }
 .chat .grid.phrases { grid-template-columns: repeat(2, 1fr); }
-.chat .grid.phrases button { font-size: 14px; padding: 9px 6px; background: rgb(255 255 255 / 7%); border: 1px solid var(--line); }
+.chat .grid.phrases button { font-size: 14px; padding: 9px 8px; border-radius: 16px 16px 16px 4px; background: #fff; color: var(--ink);
+  font-weight: 700; }
 .avatar.ai { opacity: .45; filter: grayscale(.7); }
 .ai-tag { margin-inline-start: 4px; padding: 0 4px; border-radius: 5px; font-size: 9px; background: #7c3aed; color: #fff;
   vertical-align: 1px; letter-spacing: .5px; }
@@ -244,3 +250,5 @@ button:disabled { opacity: .4; cursor: default; }
 .badges .empty { font-size: 12px; color: var(--hint); }
 .per-game { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
 .per-game span { padding: 3px 8px; border-radius: 10px; background: rgb(255 255 255 / 6%); }
+.sheet { scrollbar-width: none; }
+.sheet::-webkit-scrollbar { display: none; }

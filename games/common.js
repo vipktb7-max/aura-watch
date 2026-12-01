@@ -178,17 +178,23 @@
   function openChat(tab) {
     chat.innerHTML = "";
     const box = el("div", "sheet chat");
-    const tabs = el("div", "tabs");
-    for (const [k, name] of [["e", "ايموجي"], ["p", "كلام"]]) {
-      const b = el("button", k === tab ? "on" : "", name); b.onclick = () => openChat(k); tabs.append(b);
+    const tabs = el("div", "tabs");                                  // two real sections: a switch on top
+    for (const [k, icon, name] of [["e", "😀", "ايموجي"], ["p", "💬", "كلام جاهز"]]) {
+      const b = el("button", k === tab ? "on" : "");
+      b.append(el("span", "ti", icon), el("span", null, name));
+      b.onclick = () => { haptic(); openChat(k); };
+      tabs.append(b);
     }
+    const panel = el("div", "panel");
+    panel.append(el("div", "panel-title", tab === "e" ? "اختار ايموجي" : "اختار جمله"));
     const grid = el("div", tab === "e" ? "grid emojis" : "grid phrases");
     (tab === "e" ? EMOJIS : phrases()).forEach((x, i) => {
       const b = el("button", null, x);
       b.onclick = () => { haptic(); send({ t: "chat", k: tab, i }); chat.hidden = true; };
       grid.append(b);
     });
-    box.append(tabs, grid);
+    panel.append(grid);
+    box.append(el("div", "sheet-title", "الشات"), tabs, panel);
     chat.append(box); chat.hidden = false;
   }
   function bubble(seat, text, kind, name) {
@@ -215,30 +221,40 @@
     try { const au = new Audio(`data:${m.mime};base64,${m.a}`); au.play().catch(() => {}); } catch (e) { return; }
     bubble(m.seat, "🔊", "voice", m.name);
   }
-  // push-to-talk: hold 🎤, speak, let go (10 seconds at most)
-  let rec = null, holding = false, recStart = 0, recTimer = null;
-  async function micDown(e) {
+  // the mic: tap 🎤 to talk, tap again to send (10 seconds at most). Permission is asked once: the microphone
+  // stays ready while the game is open and is let go when the page is closed or hidden.
+  let rec = null, stream = null, asking = false, recStart = 0, recTimer = null;
+  function release() {
+    if (rec && rec.state === "recording") rec.stop();
+    if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) release(); });
+  window.addEventListener("pagehide", release);
+  async function micTap(e) {
     e.preventDefault();
-    if (rec || !A.st || A.st.you == null) return;
-    holding = true;
+    if (rec) return micStop();
+    if (asking || !A.st || A.st.you == null) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
       return toast("المايك ما يشتغل بهالجهاز", 1800);
     }
-    let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (err) {
-      return toast("ما قدرت اشغل المايك\nاسمح للتلقرام يستخدم المايك", 2400);
+    if (!stream || !stream.getTracks().some((t) => t.readyState === "live")) {
+      asking = true;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (err) {
+        stream = null; asking = false;
+        return toast("ما قدرت اشغل المايك\nاسمح للتلقرام يستخدم المايك", 2400);
+      }
+      asking = false;
     }
     const types = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/webm"];
     const mime = types.find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
     const chunks = [];
     try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : undefined); } catch (err) {
-      stream.getTracks().forEach((t) => t.stop()); return toast("المايك ما يشتغل بهالجهاز", 1800);
+      rec = null; return toast("المايك ما يشتغل بهالجهاز", 1800);
     }
     rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
     rec.onstop = () => {
-      stream.getTracks().forEach((t) => t.stop());
       const type = ((rec && rec.mimeType) || mime || "audio/webm").split(";")[0];
-      rec = null; micBtn.classList.remove("on");
+      rec = null; micBtn.classList.remove("on"); micBtn.textContent = "🎤";
       if (Date.now() - recStart < 450 || !chunks.length) return;
       const blob = new Blob(chunks, { type });
       if (blob.size > 220000) return toast("المقطع طويل", 1500);
@@ -246,13 +262,12 @@
       fr.onload = () => send({ t: "voice", a: String(fr.result).split(",")[1] || "", mime: type });
       fr.readAsDataURL(blob);
     };
-    rec.start(); recStart = Date.now(); micBtn.classList.add("on"); haptic("medium");
-    recTimer = setTimeout(micUp, 10000);
-    if (!holding) micUp();
+    rec.start(); recStart = Date.now(); micBtn.classList.add("on"); micBtn.textContent = "⏺"; haptic("medium");
+    recTimer = setTimeout(micStop, 10000);
   }
-  function micUp() {
-    holding = false; clearTimeout(recTimer);
-    if (rec && rec.state === "recording") rec.stop();
+  function micStop() {
+    clearTimeout(recTimer);
+    if (rec && rec.state === "recording") { rec.stop(); haptic("light"); }
   }
   function askEnd() {
     const e = (A.st && A.st.end) || {};
@@ -276,9 +291,7 @@
   const chatBtn = mkBtn("💬", "شات"), micBtn = mkBtn("🎤", "مايك"), soundBtn = mkBtn(muted ? "🔇" : "🔊", "الصوت");
   const endBtn = mkBtn("⏻", "انهاء الجلسه");
   chatBtn.onclick = () => openChat("p");
-  micBtn.addEventListener("pointerdown", micDown);
-  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) micBtn.addEventListener(ev, micUp);
-  micBtn.oncontextmenu = (e) => e.preventDefault();
+  micBtn.addEventListener("click", micTap);
   soundBtn.onclick = () => {
     muted = !muted; soundBtn.textContent = muted ? "🔇" : "🔊";
     try { localStorage.setItem("aura-mute", muted ? "1" : "0"); } catch (e) { /* private mode */ }
