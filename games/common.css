@@ -15,7 +15,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--bg); }
-html, body { margin: 0; color: var(--text); height: 100%; overflow: hidden; }
+html, body { margin: 0; color: var(--text); height: 100%; overflow: hidden; overscroll-behavior: none; }
 body {
   font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
   -webkit-tap-highlight-color: transparent; user-select: none;

@@ -8,6 +8,9 @@
   const tg = window.Telegram && window.Telegram.WebApp;
   const qs = new URLSearchParams(location.search);
   const $ = (id) => document.getElementById(id);
+  // a drag on the table (aiming in carrom, a card, the board) must not pull the game closed: Telegram's swipe-down
+  // to close is turned off while a game is open (Bot API 7.7+)
+  if (tg) { try { if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) { /* old Telegram */ } }
   if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("#0b0d18"); tg.setBackgroundColor("#0b0d18"); } catch (e) { /* old */ } }
 
   // «g-<room>»: the room (an old button's «_…» tail is ignored); the games server's fixed address comes from
