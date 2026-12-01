@@ -10,15 +10,14 @@
   const $ = (id) => document.getElementById(id);
   if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("#0b0d18"); tg.setBackgroundColor("#0b0d18"); } catch (e) { /* old */ } }
 
-  // «g-<room>_<tunnel>»: the room, and today's address of the games server (free Cloudflare tunnel)
+  // «g-<room>»: the room (an old button's «_…» tail is ignored); the games server's fixed address comes from
+  // servers.js (written from GAMES_URL when the page is published)
   const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
   const body = startParam.indexOf("g-") === 0 ? startParam.slice(2) : "";
   const cut = body.indexOf("_");
   const roomId = (cut > 0 ? body.slice(0, cut) : body) || qs.get("room") || "";
-  const tunnel = cut > 0 ? body.slice(cut + 1) : "";
-  // a fixed address (servers.js, written from GAMES_URL when the page is published) beats the free tunnel's
   const fixed = (window.AURA_SERVERS && window.AURA_SERVERS.games) || "";
-  const server = qs.get("api") || (tunnel ? `${tunnel}.trycloudflare.com` : (fixed || location.host));
+  const server = qs.get("api") || fixed || location.host;
   const init = (tg && tg.initData) || "";
   const guest = qs.get("guest") || "";
 
@@ -426,7 +425,7 @@
 
   function connect() {
     if (!roomId) return notice("افتح اللعبه من زر «العب» في القروب");
-    const proto = (tunnel || location.protocol === "https:") ? "wss" : "ws";
+    const proto = location.protocol === "https:" ? "wss" : "ws";
     let url = `${proto}://${server}/ws?room=${encodeURIComponent(roomId)}&init=${encodeURIComponent(init)}`;
     if (guest) url += `&guest=${encodeURIComponent(guest)}`;
     ws = new WebSocket(url);

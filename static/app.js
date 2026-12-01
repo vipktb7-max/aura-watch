@@ -6,22 +6,20 @@
   const tg = window.Telegram && window.Telegram.WebApp;
   const qs = new URLSearchParams(location.search);
   const $ = (id) => document.getElementById(id);
-  // a game's button («g-<room>_<tunnel>») opens this same Mini App: the games page lives next to this one
+  // a game's button («g-<room>») opens this same Mini App: the games page lives next to this one
   const sp0 = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
   if (sp0.indexOf("g-") === 0) { location.replace("games/" + location.search + location.hash); return; }
   if (tg) { tg.ready(); tg.expand(); }
   // turning the phone changes nothing (only fullscreen goes sideways): Telegram keeps the page as it opened
   try { if (tg && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0") && tg.lockOrientation) tg.lockOrientation(); } catch (e) { /* older Telegram */ }
 
-  // «<room>_<tunnel>»: through the free Cloudflare tunnel the room server's address changes, so the room's
-  // button carries it. Otherwise the room server is where this page is.
+  // the room's id is the start parameter (an old button's «_…» tail is ignored); the server's fixed address
+  // comes from servers.js (written from WATCH_URL when the page is published)
   const start = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
   const cut = start.indexOf("_");
   const roomId = (cut > 0 ? start.slice(0, cut) : start) || qs.get("room") || "";
-  const tunnel = cut > 0 ? start.slice(cut + 1) : "";
-  // a fixed address (servers.js, written from WATCH_URL when the page is published) beats the free tunnel's
   const fixed = (window.AURA_SERVERS && window.AURA_SERVERS.watch) || "";
-  const server = qs.get("api") || (tunnel ? `${tunnel}.trycloudflare.com` : (fixed || location.host));
+  const server = qs.get("api") || fixed || location.host;
   const init = (tg && tg.initData) || "";
   const guest = qs.get("guest") || "";                 // local testing in a plain browser (server in dev mode)
 
@@ -45,7 +43,7 @@
   // ---------------------------------------------------------------- the connection
   function connect() {
     if (!roomId) return notice("افتح الغرفة من زر «افتح المشاهدة» في القروب");
-    const proto = (tunnel || location.protocol === "https:") ? "wss" : "ws";
+    const proto = location.protocol === "https:" ? "wss" : "ws";
     let url = `${proto}://${server}/ws?room=${encodeURIComponent(roomId)}&init=${encodeURIComponent(init)}`;
     if (guest) url += `&guest=${encodeURIComponent(guest)}`;
     ws = new WebSocket(url);

@@ -1,2 +1,2 @@
-// written by watch/publish_page.py from .env (WATCH_URL / GAMES_URL); empty = the free tunnel
-window.AURA_SERVERS = {"watch": "khaled.tail877e60.ts.net", "games": "khaled.tail877e60.ts.net:8443"};
+// written by watch/publish_page.py from .env (WATCH_URL / GAMES_URL)
+window.AURA_SERVERS = {"watch": "aura.tail877e60.ts.net", "games": "aura.tail877e60.ts.net:8443"};
