@@ -6,6 +6,9 @@
   const tg = window.Telegram && window.Telegram.WebApp;
   const qs = new URLSearchParams(location.search);
   const $ = (id) => document.getElementById(id);
+  // a game's button («g-<room>_<tunnel>») opens this same Mini App: the games page lives next to this one
+  const sp0 = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
+  if (sp0.indexOf("g-") === 0) { location.replace("games/" + location.search + location.hash); return; }
   if (tg) { tg.ready(); tg.expand(); }
   // turning the phone changes nothing (only fullscreen goes sideways): Telegram keeps the page as it opened
   try { if (tg && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0") && tg.lockOrientation) tg.lockOrientation(); } catch (e) { /* older Telegram */ }
