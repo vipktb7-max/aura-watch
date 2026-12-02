@@ -1,0 +1,73 @@
+/* «خلّصها»: Aura's own colour cards on a night-purple felt. The table frame is common.css. */
+body.game-khalis { --felt-a: #3d2c86; --felt-b: #251a5e; --felt-c: #150e3a; }
+.game-khalis .felt-mark { font-family: "Outfit", system-ui, sans-serif; letter-spacing: 2px; opacity: .12; }
+
+.kcard { --w: 56px; position: relative; flex: none; width: var(--w); height: calc(var(--w) * 1.4); border-radius: calc(var(--w) * .1);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 40%); }
+.kcard > svg { display: block; width: 100%; height: 100%; border-radius: inherit; }
+
+/* the middle: the pile to take from, the card on top (ringed in the colour that's asked for), the turn's direction */
+#center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -58%); z-index: 2; display: flex; gap: 30px;
+  align-items: center; direction: ltr; }
+#deck { position: relative; width: 58px; height: 81px; padding: 0; border: 0; border-radius: 6px; background: none; }
+#deck .kcard { --w: 58px; position: absolute; left: 0; top: 0; }
+#deck .kcard:nth-child(2) { transform: translate(-2px, -2px); }
+#deck .kcard:nth-child(3) { transform: translate(-4px, -4px); }
+#deck.can { animation: deckglow 1.2s ease-in-out infinite; border-radius: 8px; }
+#deck.can::after { content: "اسحب"; position: absolute; left: 50%; top: -22px; transform: translateX(-50%); padding: 1px 8px;
+  border-radius: 8px; background: var(--gold); color: #2a1a00; font: 700 11px/1.5 "Reem Kufi", system-ui, sans-serif; white-space: nowrap; }
+@keyframes deckglow { 50% { box-shadow: 0 0 0 3px var(--gold), 0 0 22px rgb(233 185 73 / 70%); } }
+#deck-n { position: absolute; left: 50%; bottom: -17px; transform: translateX(-50%); font-size: 10px; color: #cfd3ef; white-space: nowrap; }
+#pile { position: relative; width: 64px; height: 90px; border-radius: 9px; box-shadow: 0 0 0 3px var(--c, #fff), 0 0 24px var(--c, #fff);
+  transition: box-shadow .3s; }
+#pile .kcard { --w: 64px; position: absolute; left: 0; top: 0; }
+#pile .kcard.land { animation: land .32s cubic-bezier(.2, .9, .3, 1.3) both; }
+@keyframes land { from { transform: scale(1.25) rotate(var(--r, 0deg)); } }
+#dir { position: absolute; left: 50%; top: 50%; width: 220px; height: 150px; margin: -75px 0 0 -110px; border-radius: 50%;
+  border: 2px dashed rgb(255 255 255 / 13%); animation: spin 9s linear infinite; pointer-events: none; }
+#dir::before, #dir::after { content: "➤"; position: absolute; color: var(--gold); font-size: 13px; opacity: .8; }
+#dir::before { top: -10px; left: 50%; transform: translateX(-50%) rotate(180deg); }
+#dir::after { bottom: -10px; left: 50%; transform: translateX(-50%); }
+#dir.cw { animation-direction: reverse; }
+#dir.cw::before { transform: translateX(-50%); }
+#dir.cw::after { transform: translateX(-50%) rotate(180deg); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.game-khalis #center-note { top: calc(50% + 66px); }
+
+.seat .count { min-width: 20px; padding: 0 6px; border-radius: 9px; background: rgb(0 0 0 / 45%); font: 700 11px/18px system-ui, sans-serif;
+  color: #fff; text-align: center; }
+.seat .count.one { background: #f43f5e; animation: beat .8s ease-in-out infinite; }
+@keyframes beat { 50% { transform: scale(1.18); } }
+.seat .tag.aura { background: linear-gradient(90deg, #8b5cf6, #f5b82e); color: #fff; font-weight: 800; }
+
+/* the buttons above your hand */
+#actions { display: flex; justify-content: center; gap: 10px; min-height: 0; }
+#actions button { min-width: 110px; }
+#actions .call { background: linear-gradient(180deg, #ffd56b, #e0a82e); color: #2a1a00; font: 800 17px/1 "Outfit", "Reem Kufi", sans-serif;
+  box-shadow: 0 6px 18px rgb(233 185 73 / 45%); animation: callpulse 1s ease-in-out infinite; }
+#actions .catch { background: linear-gradient(180deg, #fb7185, #e11d48); font-weight: 800; box-shadow: 0 6px 18px rgb(225 29 72 / 45%);
+  animation: callpulse .8s ease-in-out infinite; }
+@keyframes callpulse { 50% { transform: scale(1.07); } }
+
+/* your hand: it squeezes to fit however many you hold */
+.game-khalis #hand { gap: 0; min-height: 100px; }
+#hand .kcard { --w: 58px; transition: transform .18s ease, opacity .18s; will-change: transform; }
+#hand .kcard.legal { transform: translateY(-12px); cursor: pointer; box-shadow: 0 6px 14px rgb(0 0 0 / 45%), 0 0 0 2px rgb(255 255 255 / 85%); }
+#hand .kcard.dim { filter: brightness(.6) saturate(.7); }
+#hand .kcard.drawn { box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgb(233 185 73 / 70%); }
+#hand .kcard.legal:active { transform: translateY(-20px) scale(1.06); }
+#hand .kcard.going { transform: translateY(-90px) scale(.9); opacity: 0; pointer-events: none; }
+#hand .kcard.deal { animation: deal .42s cubic-bezier(.2, .8, .3, 1.1) both; }
+
+.kcard.flyer { position: fixed; z-index: 40; left: 0; top: 0; pointer-events: none; transition: transform .38s cubic-bezier(.2, .8, .3, 1); }
+
+/* «لون»: pick the colour */
+#picker { position: absolute; inset: 0; z-index: 26; background: rgb(0 0 0 / 55%); display: flex; align-items: flex-end; }
+#picker-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+#picker-row button { height: 64px; border-radius: 16px; font: 700 15px/1 "Reem Kufi", system-ui, sans-serif; color: #fff;
+  text-shadow: 0 1px 3px #0008; box-shadow: inset 0 0 0 2px rgb(255 255 255 / 35%); }
+
+@media (max-width: 380px) {
+  #hand .kcard { --w: 50px; }
+  #center { gap: 22px; }
+}
