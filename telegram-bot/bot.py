@@ -2,7 +2,11 @@
 import asyncio
 import logging
 import os
+import ssl
 import time
+
+import aiohttp
+import certifi
 
 from dotenv import load_dotenv
 
@@ -10,6 +14,7 @@ load_dotenv()
 
 from aiogram import Bot, Dispatcher, F  # noqa: E402
 from aiogram.client.default import DefaultBotProperties  # noqa: E402
+from aiogram.client.session.aiohttp import AiohttpSession  # noqa: E402
 from aiogram.enums import ButtonStyle, ChatMemberStatus, ChatType, ParseMode  # noqa: E402
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter  # noqa: E402
 from aiogram.filters import Command, CommandObject, CommandStart  # noqa: E402
@@ -30,7 +35,22 @@ TOKEN = os.environ["BOT_TOKEN"]
 OWNER_IDS = {int(x) for x in os.getenv("OWNER_IDS", "").replace(" ", "").split(",") if x}
 CONCURRENCY = int(os.getenv("CONCURRENCY") or 8)
 
-bot = Bot(TOKEN, default=DefaultBotProperties(
+class EnvProxySession(AiohttpSession):
+    """يستخدم HTTPS_PROXY و SSL_CERT_FILE من البيئة (للسيرفرات اللي وراء بروكسي)."""
+
+    async def create_session(self):
+        if self._session is None or self._session.closed:
+            ctx = ssl.create_default_context(cafile=os.getenv("SSL_CERT_FILE") or certifi.where())
+            self._session = aiohttp.ClientSession(
+                connector=aiohttp.TCPConnector(ssl=ctx, limit=100, ttl_dns_cache=3600),
+                trust_env=True,
+            )
+            self._should_reset_connector = False
+        return self._session
+
+
+bot = Bot(TOKEN, session=EnvProxySession() if os.getenv("HTTPS_PROXY") else None,
+          default=DefaultBotProperties(
     parse_mode=ParseMode.HTML,
     link_preview_is_disabled=True,
 ))
@@ -318,8 +338,9 @@ async def ensure_members(cid: int, msg: Message):
         await scanner.scan(cid, TOKEN, progress)
         LAST_SCAN[cid] = time.time()
     except Exception:  # noqa: BLE001
-        # لو فشل الجلب نكمّل باللي نعرفهم بدل ما نوقف
+        # لو فشل الجلب نكمّل باللي نعرفهم بدل ما نوقف، وما نعيد المحاولة إلا بعد شوي
         log.exception("member fetch failed")
+        LAST_SCAN[cid] = time.time()
     finally:
         SCANNING.discard(cid)
 
