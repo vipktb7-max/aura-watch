@@ -137,6 +137,7 @@ def count_members(chat_id) -> dict:
 
 
 TARGET_SQL = {
+    "all":     ("1=1", "first_seen DESC"),   # الجميع بدون استثناء (غير المشرفين)
     "newest":  ("1=1", "first_seen DESC"),
     "oldest":  ("1=1", "first_seen ASC"),
     "silent":  ("1=1", "last_active IS NOT NULL, last_active ASC, first_seen ASC"),
@@ -147,14 +148,17 @@ TARGET_SQL = {
 
 def count_targets(chat_id, target: str) -> int:
     where, _ = TARGET_SQL[target]
-    return _q(f"SELECT COUNT(*) c FROM members WHERE chat_id=? AND is_admin=0 AND {where}",
+    # "الجميع" = بدون استثناء: ما نستثني أحد (المشرفين الحقيقيين تيليجرام يرفض حظرهم تلقائياً)
+    admin_flt = "" if target == "all" else "AND is_admin=0 "
+    return _q(f"SELECT COUNT(*) c FROM members WHERE chat_id=? {admin_flt}AND {where}",
               (chat_id,))[0]["c"]
 
 
 def pick_targets(chat_id, target: str, limit: int, exclude=()):
     where, order = TARGET_SQL[target]
+    admin_flt = "" if target == "all" else "AND is_admin=0 "
     rows = _q(
-        f"SELECT user_id FROM members WHERE chat_id=? AND is_admin=0 AND {where} "
+        f"SELECT user_id FROM members WHERE chat_id=? {admin_flt}AND {where} "
         f"ORDER BY {order} LIMIT ?",
         (chat_id, limit + len(exclude)),
     )
