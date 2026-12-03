@@ -12,19 +12,18 @@ import db
 @dataclass
 class Job:
     chat_id: int
-    targets: list
     mode: str                      # kick = يقدر يرجع ، ban = حظر نهائي
+    total: int                     # العدد المطلوب (أو تقدير عدد الأعضاء لو "الكل")
     done: int = 0
     failed: int = 0
     skipped: int = 0
+    rounds: int = 0
+    phase: str = "prepare"         # prepare | fetch | clean
+    fetched: int = 0
     started: float = field(default_factory=time.time)
     stopped: bool = False
     finished: bool = False
     errors: dict = field(default_factory=dict)
-
-    @property
-    def total(self):
-        return len(self.targets)
 
     @property
     def processed(self):
@@ -38,7 +37,11 @@ class Job:
     @property
     def eta(self):
         s = self.speed
-        return (self.total - self.processed) / s if s > 0 else 0
+        return max(self.total - self.processed, 0) / s if s > 0 else 0
+
+    def err(self, msg: str):
+        msg = msg[:90]
+        self.errors[msg] = self.errors.get(msg, 0) + 1
 
 
 JOBS: dict[int, Job] = {}          # chat_id -> job شغال
@@ -66,31 +69,36 @@ async def _remove_one(bot: Bot, job: Job, user_id: int, gate: asyncio.Event):
                 await asyncio.sleep(e.retry_after)
         except TelegramBadRequest as e:
             msg = e.message.lower()
-            if "participant" in msg or "user not found" in msg or "user_not_participant" in msg:
+            if "participant" in msg or "user not found" in msg or "not a member" in msg:
                 job.skipped += 1            # أصلاً طالع من القروب
                 db.remove_member(job.chat_id, user_id)
+            elif "administrator" in msg or "owner" in msg:
+                job.skipped += 1            # مشرف – ما نلمسه
+                db.upsert_member(job.chat_id, user_id, is_admin=True)
             else:
                 job.failed += 1
-                job.errors[e.message] = job.errors.get(e.message, 0) + 1
+                job.err(e.message)
             return
         except TelegramForbiddenError as e:
             job.failed += 1
-            job.errors[e.message] = job.errors.get(e.message, 0) + 1
+            job.err(e.message)
             job.stopped = True              # البوت فقد صلاحية الحظر
             return
         except Exception as e:  # noqa: BLE001
             job.failed += 1
-            job.errors[str(e)[:80]] = job.errors.get(str(e)[:80], 0) + 1
+            job.err(str(e))
             return
     job.failed += 1
 
 
-async def run(bot: Bot, job: Job, concurrency: int = 8):
-    JOBS[job.chat_id] = job
+async def run(bot: Bot, job: Job, targets: list, concurrency: int = 8):
+    """ينظف قائمة targets (دفعة وحدة). ممكن تنادى أكثر من مرة لنفس الـ job."""
+    job.rounds += 1
+    job.phase = "clean"
     gate = asyncio.Event()
     gate.set()
     queue: asyncio.Queue = asyncio.Queue()
-    for uid in job.targets:
+    for uid in targets:
         queue.put_nowait(uid)
 
     async def worker():
@@ -101,8 +109,4 @@ async def run(bot: Bot, job: Job, concurrency: int = 8):
                 return
             await _remove_one(bot, job, uid, gate)
 
-    try:
-        await asyncio.gather(*(worker() for _ in range(concurrency)))
-    finally:
-        job.finished = True
-        JOBS.pop(job.chat_id, None)
+    await asyncio.gather(*(worker() for _ in range(concurrency)))

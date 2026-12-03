@@ -160,3 +160,81 @@ def pick_targets(chat_id, target: str, limit: int, exclude=()):
     )
     ex = set(exclude)
     return [r["user_id"] for r in rows if r["user_id"] not in ex][:limit]
+
+
+# ================= الصلاحيات والإعدادات العامة =================
+_conn.executescript(
+    """
+    CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE IF NOT EXISTS allowed (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id  INTEGER UNIQUE,
+        username TEXT UNIQUE,
+        name     TEXT,
+        added_at REAL
+    );
+    CREATE TABLE IF NOT EXISTS words (word TEXT PRIMARY KEY);
+    """
+)
+def get_kv(key, default=None):
+    r = _q("SELECT value FROM kv WHERE key=?", (key,))
+    return r[0]["value"] if r else default
+
+
+def set_kv(key, value):
+    _x("INSERT INTO kv(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+       (key, str(value)))
+
+
+# كلمات افتراضية أول مرة بس
+if get_kv("words_init") is None:
+    for w in ("تنظيف", "تفليش"):
+        _x("INSERT OR IGNORE INTO words(word) VALUES(?)", (w,))
+    set_kv("words_init", 1)
+
+
+def gsettings() -> dict:
+    return {
+        "target": get_kv("target", "newest"),
+        "mode": get_kv("mode", "kick"),
+        "count": int(get_kv("count", 0)),        # 0 = الكل
+    }
+
+
+# ---- المسموح لهم ----
+def allowed_list():
+    return _q("SELECT * FROM allowed ORDER BY added_at")
+
+
+def add_allowed(user_id=None, username=None, name=""):
+    username = username.lower().lstrip("@") if username else None
+    _x("INSERT OR IGNORE INTO allowed(user_id,username,name,added_at) VALUES(?,?,?,?)",
+       (user_id, username, name, time.time()))
+
+
+def del_allowed(row_id: int):
+    _x("DELETE FROM allowed WHERE id=?", (row_id,))
+
+
+def is_allowed(user_id: int, username: str | None) -> bool:
+    if _q("SELECT 1 FROM allowed WHERE user_id=?", (user_id,)):
+        return True
+    if username:
+        r = _q("SELECT id FROM allowed WHERE username=?", (username.lower(),))
+        if r:   # نعرف الآيدي الحين، نحفظه
+            _x("UPDATE OR IGNORE allowed SET user_id=? WHERE id=?", (user_id, r[0]["id"]))
+            return True
+    return False
+
+
+# ---- كلمات التنظيف ----
+def words():
+    return [r["word"] for r in _q("SELECT word FROM words ORDER BY word")]
+
+
+def add_word(w: str):
+    _x("INSERT OR IGNORE INTO words(word) VALUES(?)", (w.strip().lower(),))
+
+
+def del_word(w: str):
+    _x("DELETE FROM words WHERE word=?", (w,))

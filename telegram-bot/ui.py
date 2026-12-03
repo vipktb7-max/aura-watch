@@ -1,7 +1,9 @@
-"""كل النصوص والأزرار والتأثيرات بمكان واحد عشان تعدّلها بسهولة."""
+"""كل النصوص والأزرار والتأثيرات بمكان واحد عشان تعدّلها بسهولة.
+
+الأزرار شفافة (الشكل الافتراضي لتيليجرام بدون ألوان).
+"""
 from html import escape
 
-from aiogram.enums import ButtonStyle
 from aiogram.types import InlineKeyboardButton as Btn
 from aiogram.types import InlineKeyboardMarkup
 
@@ -10,11 +12,10 @@ FX_FIRE = "5104841245755180586"     # 🔥
 FX_LIKE = "5107584321108051014"     # 👍
 FX_HEART = "5159385139981059251"    # ❤️
 FX_PARTY = "5046509860389126442"    # 🎉
-FX_POOP = "5046589136895476101"     # 💩 (للأخطاء 😅)
+FX_POOP = "5046589136895476101"     # 💩
 
-# ---- رسوم التحميل ----
 SPINNER = ["◐", "◓", "◑", "◒"]
-PULSE = ["🟥", "🟧", "🟨", "🟩", "🟦", "🟪"]
+LINE = "━━━━━━━━━━━━━━━"
 
 TARGETS = {
     "newest":  "🆕 الأحدث دخولاً",
@@ -30,12 +31,16 @@ MODES = {
 PRESETS = [10, 50, 100, 250, 500, 1000, 2500, 5000]
 
 
-def b(text, data, style=None):
-    return Btn(text=text, callback_data=data, style=style)
+def b(text, data):
+    return Btn(text=text, callback_data=data)
 
 
 def kb(*rows):
-    return InlineKeyboardMarkup(inline_keyboard=[list(r) for r in rows])
+    return InlineKeyboardMarkup(inline_keyboard=[list(r) for r in rows if r])
+
+
+def count_label(n: int) -> str:
+    return "الكل 🔥" if n == 0 else f"{n:,}"
 
 
 def fmt_time(sec: float) -> str:
@@ -50,124 +55,201 @@ def fmt_time(sec: float) -> str:
 
 
 def bar(frac: float, width: int = 14) -> str:
+    frac = min(max(frac, 0), 1)
     full = int(round(frac * width))
     return "▰" * full + "▱" * (width - full)
 
 
-# ================= الشاشات =================
-def home(groups) -> tuple[str, InlineKeyboardMarkup]:
+# ================= الرئيسية =================
+def home(is_owner: bool, words, st):
     text = (
         "<b>✨ منظّف القروبات</b>\n"
-        "━━━━━━━━━━━━━━━\n"
-        "اختر القروب اللي تبي تنظفه 👇\n\n"
-        "<blockquote expandable><b>📌 الطريقة:</b>\n"
-        "1. ضيف البوت مشرف بالقروب مع صلاحية <b>حظر المستخدمين</b>\n"
-        "2. اضغط 🧹 تنظيف واختار العدد\n"
-        "والبوت يكمّل الشغل عنك 🧹</blockquote>"
+        f"{LINE}\n"
+        f"🔑 كلمات التنظيف: <b>{' ، '.join(escape(w) for w in words) or '—'}</b>\n"
+        f"🔢 العدد: <b>{count_label(st['count'])}</b>\n"
+        f"🎯 الهدف: <b>{TARGETS[st['target']]}</b>\n"
+        f"⚙️ الوضع: <b>{MODES[st['mode']]}</b>\n\n"
+        "<blockquote expandable><b>📌 الطريقة</b>\n"
+        "1. ضيف البوت للقروب وارفعه مشرف مع صلاحية <b>حظر المستخدمين</b>\n"
+        "2. اكتب بالقروب وحدة من كلمات التنظيف أو /clean\n"
+        "   وتقدر تحدد العدد: <code>تنظيف 500</code> أو <code>/clean 500</code>\n"
+        "3. البوت يبدأ على طول 🧹\n\n"
+        "المشرفين ما ينلمسون أبداً 🛡</blockquote>"
     )
-    rows = [[b(f"👥 {g['title']}", f"g:{g['chat_id']}", ButtonStyle.PRIMARY)] for g in groups]
-    if not groups:
-        text += "\n\n⚠️ <i>ما فيه قروبات بعد. ضيفني مشرف بقروبك.</i>"
-    rows.append([b("🔄 تحديث", "home")])
+    rows = [[b("🏘 القروبات", "groups")]]
+    if is_owner:
+        rows += [
+            [b("👥 المسموح لهم", "users"), b("🔑 كلمات التنظيف", "words")],
+            [b("⚙️ الإعدادات", "settings")],
+        ]
     return text, kb(*rows)
 
 
-def dashboard(chat, live_count, stats, st, scan_ok) -> tuple[str, InlineKeyboardMarkup]:
-    cid = chat["chat_id"]
-    text = (
-        f"<b>👥 {escape(chat['title'])}</b>\n"
-        "━━━━━━━━━━━━━━━\n"
-        f"👤 الأعضاء بالقروب: <b>{live_count:,}</b>\n"
-        f"🗂 جاهزين للتنظيف: <b>{stats['total']:,}</b>\n"
-        f"👻 محذوفين: <b>{stats['deleted']:,}</b>   🤖 بوتات: <b>{stats['bots']:,}</b>\n"
-        f"😶 ما تكلموا: <b>{stats['silent']:,}</b>\n"
-        "━━━━━━━━━━━━━━━\n"
-        f"🎯 الهدف: <b>{TARGETS[st['target']]}</b>\n"
-        f"⚙️ الوضع: <b>{MODES[st['mode']]}</b>"
-    )
-    if not scan_ok and stats["total"] < live_count * 0.9:
-        text += ("\n\n<blockquote>💡 حط <code>API_ID</code> و <code>API_HASH</code> بملف .env "
-                 "عشان البوت يوصل لكل الأعضاء.</blockquote>")
+# ================= المسموح لهم =================
+def users(rows):
+    text = f"<b>👥 المسموح لهم</b>\n{LINE}\n"
+    if not rows:
+        text += "<i>ما فيه أحد غيرك الحين.</i>\n"
+    btns = []
+    for r in rows:
+        who = f"@{r['username']}" if r["username"] else ""
+        idt = f"<code>{r['user_id']}</code>" if r["user_id"] else "<i>(الآيدي يتعرف أول ما يكتب)</i>"
+        text += f"• {escape(r['name'] or '')} {escape(who)} {idt}\n"
+        btns.append([b(f"❌ {r['name'] or who or r['user_id']}", f"ud:{r['id']}")])
+    text += "\nاضغط ❌ عشان تشيل أحد."
+    return text, kb(*btns, [b("➕ إضافة", "ua")], [b("⬅️ رجوع", "home")])
+
+
+ASK_USER = (
+    "<b>➕ إضافة مستخدم</b>\n\n"
+    "أرسل <b>اليوزر</b> مثل <code>@username</code>\n"
+    "أو <b>الآيدي</b> مثل <code>123456789</code>\n"
+    "أو حوّل لي أي رسالة منه."
+)
+
+
+# ================= الكلمات =================
+def words_screen(ws):
+    text = (f"<b>🔑 كلمات التنظيف</b>\n{LINE}\n"
+            "إذا أنت أو أحد من المسموح لهم كتب وحدة من هالكلمات بالقروب، البوت يبدأ ينظف على طول.\n\n")
+    text += "\n".join(f"• <code>{escape(w)}</code>" for w in ws) or "<i>ما فيه كلمات.</i>"
+    rows = [[b(f"❌ {w}", f"wd:{w}")] for w in ws]
+    return text, kb(*rows, [b("➕ إضافة كلمة", "wa")], [b("⬅️ رجوع", "home")])
+
+
+ASK_WORD = "<b>➕ إضافة كلمة</b>\n\nأرسل الكلمة اللي تبيها (مثلاً: <code>هلوو</code>)"
+
+
+# ================= الإعدادات =================
+def settings(st):
+    text = (f"<b>⚙️ الإعدادات</b>\n{LINE}\n"
+            f"🔢 العدد لما تكتب الكلمة بدون رقم: <b>{count_label(st['count'])}</b>\n"
+            f"🎯 الهدف: <b>{TARGETS[st['target']]}</b>\n"
+            f"⚙️ الوضع: <b>{MODES[st['mode']]}</b>")
     return text, kb(
-        [b("🧹 ابدأ التنظيف", f"c:{cid}", ButtonStyle.DANGER)],
-        [b("🎯 تغيير الهدف", f"T:{cid}", ButtonStyle.PRIMARY),
-         b("⚙️ تغيير الوضع", f"M:{cid}", ButtonStyle.PRIMARY)],
+        [b("🔢 العدد", "sc")],
+        [b("🎯 الهدف", "st"), b("⚙️ الوضع", "sm")],
         [b("⬅️ رجوع", "home")],
     )
 
 
-def choose_target(cid, current):
-    rows = [[b(("✅ " if k == current else "") + v, f"t:{cid}:{k}",
-               ButtonStyle.SUCCESS if k == current else None)] for k, v in TARGETS.items()]
-    rows.append([b("⬅️ رجوع", f"g:{cid}")])
-    return "<b>🎯 مين تبي تشيل؟</b>", kb(*rows)
+def pick_target(current):
+    rows = [[b(("✅ " if k == current else "") + v, f"set:target:{k}")] for k, v in TARGETS.items()]
+    return "<b>🎯 مين تبي تشيل؟</b>", kb(*rows, [b("⬅️ رجوع", "settings")])
 
 
-def choose_mode(cid, current):
-    rows = [[b(("✅ " if k == current else "") + v, f"m:{cid}:{k}",
-               ButtonStyle.SUCCESS if k == current else None)] for k, v in MODES.items()]
-    rows.append([b("⬅️ رجوع", f"g:{cid}")])
+def pick_mode(current):
+    rows = [[b(("✅ " if k == current else "") + v, f"set:mode:{k}")] for k, v in MODES.items()]
     return (
         "<b>⚙️ طريقة الإزالة</b>\n\n"
         "👢 <b>طرد</b>: يطلع من القروب ويقدر يرجع برابط\n"
-        "⛔ <b>حظر</b>: ما يقدر يرجع أبداً إلا لو فكيت الحظر",
-        kb(*rows),
+        "⛔ <b>حظر</b>: ما يقدر يرجع إلا لو فكيت الحظر",
+        kb(*rows, [b("⬅️ رجوع", "settings")]),
     )
 
 
-def choose_count(cid, available):
-    nums = [n for n in PRESETS if n < available] + [available]
+def pick_default_count(current):
+    nums = [0] + PRESETS
     rows, row = [], []
     for n in nums:
-        label = f"🔥 الكل ({n:,})" if n == available else f"{n:,}"
-        row.append(b(label, f"n:{cid}:{n}", ButtonStyle.DANGER if n == available else None))
+        row.append(b(("✅ " if n == current else "") + count_label(n), f"set:count:{n}"))
         if len(row) == 3:
             rows.append(row)
             row = []
-    if row:
-        rows.append(row)
-    rows.append([b("✍️ عدد مخصص", f"cu:{cid}", ButtonStyle.PRIMARY)])
-    rows.append([b("⬅️ رجوع", f"g:{cid}")])
-    return (
-        f"<b>🔢 كم عضو تبي تنظف؟</b>\n\nالمتاح: <b>{available:,}</b>\n<i>اضغط العدد ويبدأ على طول ⚡ (المشرفين محميين 🛡)</i>",
-        kb(*rows),
-    )
+    rows.append(row)
+    return ("<b>🔢 العدد الافتراضي</b>\n\nهذا العدد يستخدم لما تكتب الكلمة بدون رقم.",
+            kb(*rows, [b("✍️ عدد مخصص", "scu")], [b("⬅️ رجوع", "settings")]))
 
 
-def progress(job, tick: int):
-    frac = job.processed / job.total if job.total else 1
-    spin = SPINNER[tick % len(SPINNER)]
-    glow = PULSE[tick % len(PULSE)]
+ASK_COUNT = "✍️ اكتب العدد اللي تبيه (رقم بس):"
+
+
+# ================= القروبات =================
+def groups(gs):
+    text = f"<b>🏘 القروبات</b>\n{LINE}\n"
+    if not gs:
+        text += "<i>ما فيه قروبات. ضيفني مشرف بقروبك.</i>"
+    rows = [[b(f"👥 {g['title']}", f"g:{g['chat_id']}")] for g in gs]
+    return text, kb(*rows, [b("🔄 تحديث", "groups")], [b("⬅️ رجوع", "home")])
+
+
+def dashboard(chat, live_count, stats, st, scan_ok):
+    cid = chat["chat_id"]
     text = (
-        f"<b>{spin} جاري التنظيف...</b>\n"
-        "━━━━━━━━━━━━━━━\n"
-        f"{glow} <code>{bar(frac)}</code> <b>{frac * 100:.0f}%</b>\n\n"
-        f"✅ تمت إزالة: <b>{job.done:,}</b>\n"
-        f"⏭ طالعين أصلاً: <b>{job.skipped:,}</b>\n"
-        f"❌ فشل: <b>{job.failed:,}</b>\n"
-        f"📊 <b>{job.processed:,}</b> / {job.total:,}\n\n"
-        f"⚡ السرعة: <b>{job.speed:.1f}</b> عضو/ث\n"
-        f"⏳ الباقي: <b>{fmt_time(job.eta)}</b>"
+        f"<b>👥 {escape(chat['title'])}</b>\n{LINE}\n"
+        f"👤 الأعضاء بالقروب: <b>{live_count:,}</b>\n"
+        f"🗂 جاهزين للتنظيف: <b>{stats['total']:,}</b>\n"
+        f"👻 محذوفين: <b>{stats['deleted']:,}</b>   🤖 بوتات: <b>{stats['bots']:,}</b>\n"
+        f"{LINE}\n"
+        f"🎯 {TARGETS[st['target']]}   ⚙️ {MODES[st['mode']]}"
     )
-    return text, kb([b("⏹ إيقاف", f"x:{job.chat_id}", ButtonStyle.DANGER)])
+    if not scan_ok:
+        text += ("\n\n<blockquote>💡 حط <code>API_ID</code> و <code>API_HASH</code> بملف .env "
+                 "عشان البوت يوصل لكل الأعضاء.</blockquote>")
+    return text, kb(
+        [b("🧹 ابدأ التنظيف", f"c:{cid}")],
+        [b("⬅️ رجوع", "groups")],
+    )
 
 
-def summary(job, title):
-    took = fmt_time(job.processed / job.speed if job.speed else 0)
+def pick_count(cid, available):
+    nums = [n for n in PRESETS if n < available]
+    rows, row = [], []
+    for n in nums:
+        row.append(b(f"{n:,}", f"n:{cid}:{n}"))
+        if len(row) == 3:
+            rows.append(row)
+            row = []
+    rows.append(row)
+    rows.append([b(f"🔥 الكل ({available:,})", f"n:{cid}:0")])
+    rows.append([b("✍️ عدد مخصص", f"cu:{cid}")])
+    return (
+        f"<b>🔢 كم عضو تبي تنظف؟</b>\n\nالمتاح: <b>{available:,}</b>\n"
+        "<i>اضغط العدد ويبدأ على طول ⚡</i>",
+        kb(*rows, [b("⬅️ رجوع", f"g:{cid}")]),
+    )
+
+
+# ================= التقدم والنتيجة =================
+def progress(job, tick: int, title: str):
+    spin = SPINNER[tick % len(SPINNER)]
+    if job.phase != "clean" and job.processed == 0:
+        return (
+            f"<b>{spin} جاري التجهيز...</b>\n{LINE}\n"
+            f"👥 {escape(title)}\n"
+            f"📥 جلب الأعضاء: <b>{job.fetched:,}</b>",
+            kb([b("⏹ إيقاف", f"x:{job.chat_id}")]),
+        )
+    frac = job.processed / job.total if job.total else 1
+    text = (
+        f"<b>{spin} جاري التنظيف...</b>\n{LINE}\n"
+        f"👥 {escape(title)}\n"
+        f"<code>{bar(frac)}</code> <b>{min(frac, 1) * 100:.0f}%</b>\n\n"
+        f"✅ انشال: <b>{job.done:,}</b>\n"
+        f"⏭ تخطي: <b>{job.skipped:,}</b>   ❌ فشل: <b>{job.failed:,}</b>\n"
+        f"📊 <b>{job.processed:,}</b> / {job.total:,}\n\n"
+        f"⚡ <b>{job.speed:.1f}</b> عضو/ث   ⏳ <b>{fmt_time(job.eta)}</b>"
+    )
+    if job.phase == "fetch":
+        text += f"\n\n{spin} <i>جاري جلب الدفعة الجاية...</i>"
+    return text, kb([b("⏹ إيقاف", f"x:{job.chat_id}")])
+
+
+def summary(job, title, private=True):
+    import time
+    took = fmt_time(time.time() - job.started)
     head = "⏹ <b>توقف التنظيف</b>" if job.stopped else "🎉 <b>خلص التنظيف!</b>"
     text = (
-        f"{head}\n"
-        "━━━━━━━━━━━━━━━\n"
+        f"{head}\n{LINE}\n"
         f"👥 <b>{escape(title)}</b>\n"
         f"✅ انشال: <b>{job.done:,}</b>\n"
-        f"⏭ طالعين أصلاً: <b>{job.skipped:,}</b>\n"
+        f"⏭ تخطي: <b>{job.skipped:,}</b>\n"
         f"❌ فشل: <b>{job.failed:,}</b>\n"
-        f"⏱ المدة: <b>{took}</b>  ⚡ <b>{job.speed:.1f}</b>/ث"
+        f"⏱ المدة: <b>{took}</b>"
     )
     if job.errors:
         lines = "\n".join(f"• {escape(k)} × {v}" for k, v in list(job.errors.items())[:8])
         text += f"\n\n<blockquote expandable><b>تفاصيل الأخطاء</b>\n{lines}</blockquote>"
-    return text, kb(
-        [b("🔁 تنظيف مرة ثانية", f"c:{job.chat_id}", ButtonStyle.DANGER)],
-        [b("🏠 الرئيسية", f"g:{job.chat_id}", ButtonStyle.PRIMARY)],
-    )
+    if not private:
+        return text, None
+    return text, kb([b("🔁 تنظيف مرة ثانية", f"c:{job.chat_id}")], [b("🏠 الرئيسية", "home")])

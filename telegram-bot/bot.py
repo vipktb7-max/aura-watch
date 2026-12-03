@@ -1,4 +1,8 @@
-"""بوت تنظيف أعضاء القروبات – aiogram 3 (Bot API 7.4+)."""
+"""بوت تنظيف أعضاء القروبات – aiogram 3 (Bot API 7.4+).
+
+- يستخدمه مالك البوت + اللي يضيفهم المالك من الخاص (يوزر أو آيدي).
+- كلمات تنظيف (افتراضياً: تنظيف ، تفليش) + /clean: أول ما تنكتب بالقروب يبدأ على طول.
+"""
 import asyncio
 import logging
 import os
@@ -7,7 +11,6 @@ import time
 
 import aiohttp
 import certifi
-
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -15,12 +18,12 @@ load_dotenv()
 from aiogram import Bot, Dispatcher, F  # noqa: E402
 from aiogram.client.default import DefaultBotProperties  # noqa: E402
 from aiogram.client.session.aiohttp import AiohttpSession  # noqa: E402
-from aiogram.enums import ButtonStyle, ChatMemberStatus, ChatType, ParseMode  # noqa: E402
+from aiogram.enums import ChatMemberStatus, ChatType, ParseMode  # noqa: E402
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter  # noqa: E402
 from aiogram.filters import Command, CommandObject, CommandStart  # noqa: E402
 from aiogram.types import (  # noqa: E402
-    BotCommand, CallbackQuery, ChatMemberUpdated, InlineKeyboardButton,
-    InlineKeyboardMarkup, Message,
+    BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats,
+    CallbackQuery, ChatMemberUpdated, Message, User,
 )
 
 import cleaner  # noqa: E402
@@ -31,12 +34,17 @@ import ui  # noqa: E402
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("cleaner-bot")
 
-TOKEN = os.environ["BOT_TOKEN"]
-OWNER_IDS = {int(x) for x in os.getenv("OWNER_IDS", "").replace(" ", "").split(",") if x}
+TOKEN = os.environ["BOT_TOKEN"].strip()
+ENV_OWNERS = {int(x) for x in os.getenv("OWNER_IDS", "").replace(" ", "").split(",") if x}
 CONCURRENCY = int(os.getenv("CONCURRENCY") or 8)
+GROUPS = {ChatType.GROUP, ChatType.SUPERGROUP}
+DELETED_NAMES = {"deleted account", "حساب محذوف"}
+SCAN_TTL = 120                       # ثواني: ما يعيد الجلب إذا جلب قبل دقيقتين
+MAX_ROUNDS = 60
+
 
 class EnvProxySession(AiohttpSession):
-    """يستخدم HTTPS_PROXY و SSL_CERT_FILE من البيئة (للسيرفرات اللي وراء بروكسي)."""
+    """يستخدم HTTPS_PROXY و SSL_CERT_FILE من البيئة (للأجهزة اللي وراء بروكسي)."""
 
     async def create_session(self):
         if self._session is None or self._session.closed:
@@ -50,38 +58,47 @@ class EnvProxySession(AiohttpSession):
 
 
 bot = Bot(TOKEN, session=EnvProxySession() if os.getenv("HTTPS_PROXY") else None,
-          default=DefaultBotProperties(
-    parse_mode=ParseMode.HTML,
-    link_preview_is_disabled=True,
-))
+          default=DefaultBotProperties(parse_mode=ParseMode.HTML, link_preview_is_disabled=True))
 dp = Dispatcher()
-WAITING_COUNT: dict[int, tuple[int, int]] = {}   # user_id -> (chat_id, panel message id)
-SCANNING: set[int] = set()
+STATE: dict[int, tuple] = {}         # user_id -> ("add_user",) / ("add_word",) / ("set_count",) / ("custom", cid)
 LAST_SCAN: dict[int, float] = {}
-SCAN_TTL = 300   # ثواني: ما يعيد الجلب إذا جلب قبل 5 دقايق
-
-DELETED_NAMES = {"deleted account", "حساب محذوف"}
+BOT_ID = 0
 
 
-# ================= صلاحيات =================
-async def is_admin(chat_id: int, user_id: int) -> bool:
-    if OWNER_IDS and user_id not in OWNER_IDS:
+# ================= الصلاحيات =================
+def owners() -> set[int]:
+    if ENV_OWNERS:
+        return ENV_OWNERS
+    o = db.get_kv("owner_id")
+    return {int(o)} if o else set()
+
+
+def is_owner(u: User) -> bool:
+    return u.id in owners()
+
+
+def can_use(u: User | None) -> bool:
+    if not u or u.is_bot:
         return False
+    return is_owner(u) or db.is_allowed(u.id, u.username)
+
+
+async def bot_can_ban(chat_id: int) -> bool:
     try:
-        m = await bot.get_chat_member(chat_id, user_id)
+        m = await bot.get_chat_member(chat_id, BOT_ID)
     except TelegramBadRequest:
         return False
-    if m.status == ChatMemberStatus.CREATOR:
-        return True
     return m.status == ChatMemberStatus.ADMINISTRATOR and bool(m.can_restrict_members)
 
 
 async def sync_admins(chat_id: int) -> set[int]:
-    admins = await bot.get_chat_administrators(chat_id)
     ids = set()
-    for a in admins:
-        ids.add(a.user.id)
-        db.upsert_member(chat_id, a.user.id, a.user.full_name, a.user.is_bot, is_admin=True)
+    try:
+        for a in await bot.get_chat_administrators(chat_id):
+            ids.add(a.user.id)
+            db.upsert_member(chat_id, a.user.id, a.user.full_name, a.user.is_bot, is_admin=True)
+    except TelegramBadRequest:
+        pass
     return ids
 
 
@@ -92,17 +109,13 @@ async def safe_edit(msg: Message, text, markup=None):
         await asyncio.sleep(e.retry_after)
     except TelegramBadRequest as e:
         if "not modified" not in e.message:
-            raise
+            log.warning("edit failed: %s", e.message)
 
 
-def private_link(chat_id: int) -> str:
-    return f"https://t.me/{BOT_USERNAME}?start=g{chat_id}"
-
-
-# ================= تتبّع الأعضاء =================
+# ================= تتبّع القروبات والأعضاء =================
 @dp.my_chat_member()
 async def on_bot_status(ev: ChatMemberUpdated):
-    if ev.chat.type not in (ChatType.GROUP, ChatType.SUPERGROUP):
+    if ev.chat.type not in GROUPS:
         return
     st = ev.new_chat_member.status
     if st in (ChatMemberStatus.LEFT, ChatMemberStatus.KICKED):
@@ -110,12 +123,7 @@ async def on_bot_status(ev: ChatMemberUpdated):
         return
     db.add_chat(ev.chat.id, ev.chat.title or str(ev.chat.id))
     if st == ChatMemberStatus.ADMINISTRATOR and ev.old_chat_member.status != ChatMemberStatus.ADMINISTRATOR:
-        await bot.send_message(
-            ev.chat.id,
-            "<b>✨ جاهز للتنظيف!</b>\nافتح لوحة التحكم من الخاص 👇",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
-                text="🧹 لوحة التحكم", url=private_link(ev.chat.id), style=ButtonStyle.SUCCESS)]]),
-        )
+        await bot.send_message(ev.chat.id, "<b>✅ جاهز!</b>\nاكتب كلمة التنظيف أو /clean ويبدأ على طول 🧹")
     elif st == ChatMemberStatus.MEMBER:
         await bot.send_message(
             ev.chat.id, "⚠️ ارفعني <b>مشرف</b> مع صلاحية <b>حظر المستخدمين</b> عشان أقدر أنظف.")
@@ -135,233 +143,407 @@ async def on_member(ev: ChatMemberUpdated):
         )
 
 
-# ================= أوامر القروب =================
-@dp.message(Command("clean", "panel", "start"), F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP}))
-async def group_panel(m: Message):
-    db.add_chat(m.chat.id, m.chat.title)
-    if not await is_admin(m.chat.id, m.from_user.id):
-        return
-    await m.reply(
-        "🧹 <b>لوحة التنظيف</b> تفتح بالخاص عشان تشوف التأثيرات والحركات ✨",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
-            text="افتح اللوحة 🚀", url=private_link(m.chat.id), style=ButtonStyle.PRIMARY)]]),
-    )
-
-
-@dp.message(F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP}), F.from_user)
-async def on_group_message(m: Message):
-    u = m.from_user
-    db.add_chat(m.chat.id, m.chat.title)
-    db.upsert_member(m.chat.id, u.id, u.full_name, u.is_bot, active=True)
+def track(m: Message):
+    db.add_chat(m.chat.id, m.chat.title or str(m.chat.id))
+    if m.from_user and not m.sender_chat:
+        u = m.from_user
+        db.upsert_member(m.chat.id, u.id, u.full_name, u.is_bot, active=True)
     for nu in m.new_chat_members or []:
         db.upsert_member(m.chat.id, nu.id, nu.full_name, nu.is_bot)
     if m.left_chat_member:
         db.remove_member(m.chat.id, m.left_chat_member.id)
 
 
-# ================= الخاص =================
-async def my_groups(user_id: int):
-    out = []
-    for g in db.chats():
-        if await is_admin(g["chat_id"], user_id):
-            out.append(g)
-    return out
+def parse_count(arg: str | None) -> int | None:
+    """None = استخدم الافتراضي ، 0 = الكل"""
+    if not arg:
+        return None
+    arg = arg.strip().translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
+    if arg in ("الكل", "كل", "all"):
+        return 0
+    return int(arg) if arg.isdigit() else None
 
 
-async def render_dashboard(chat_id: int):
-    chat = db.chat(chat_id)
+# ================= أوامر القروب =================
+@dp.message(Command("clean"), F.chat.type.in_(GROUPS))
+async def group_clean_cmd(m: Message, command: CommandObject):
+    track(m)
+    if not can_use(m.from_user):
+        return
+    await trigger_group_clean(m, parse_count(command.args))
+
+
+@dp.message(F.chat.type.in_(GROUPS))
+async def on_group_message(m: Message):
+    track(m)
+    text = (m.text or "").strip()
+    if not text or not can_use(m.from_user):
+        return
+    parts = text.split()
+    if parts[0].lower() not in db.words() or len(parts) > 2:
+        return
+    n = parse_count(parts[1]) if len(parts) == 2 else None
+    if len(parts) == 2 and n is None:
+        return
+    await trigger_group_clean(m, n)
+
+
+async def trigger_group_clean(m: Message, n: int | None):
+    cid = m.chat.id
+    if cid in cleaner.JOBS:
+        await m.reply("⏳ فيه تنظيف شغال الحين")
+        return
+    if not await bot_can_ban(cid):
+        await m.reply("⚠️ ارفعني <b>مشرف</b> مع صلاحية <b>حظر المستخدمين</b> أول.")
+        return
+    if n is None:
+        n = db.gsettings()["count"]
     try:
-        live = await bot.get_chat_member_count(chat_id)
+        await m.delete()
+    except TelegramBadRequest:
+        pass
+    status = await bot.send_message(cid, "⚡ <b>بدأنا...</b>")
+    asyncio.create_task(run_clean(cid, n, status, private=False))
+
+
+# ================= التنظيف (قلب البوت) =================
+async def fetch_members(cid: int, job: cleaner.Job, live: int, force: bool):
+    if not scanner.available():
+        return
+    if not force and time.time() - LAST_SCAN.get(cid, 0) < SCAN_TTL:
+        return
+
+    async def prog(k):
+        job.fetched = k
+
+    try:
+        await scanner.scan(cid, TOKEN, prog, live_count=live)
+    except Exception as e:  # noqa: BLE001
+        log.exception("member fetch failed")
+        job.err(f"جلب الأعضاء: {type(e).__name__}")
+    LAST_SCAN[cid] = time.time()
+
+
+async def run_clean(cid: int, n: int, msg: Message, private: bool):
+    """n = 0 يعني الكل. يشتغل على دفعات: يجلب → ينظف → يجلب الباقي → ..."""
+    st = db.gsettings()
+    try:
+        live = await bot.get_chat_member_count(cid)
     except TelegramBadRequest:
         live = 0
-    return ui.dashboard(chat, live, db.count_members(chat_id), db.settings(chat_id), scanner.available())
+    job = cleaner.Job(chat_id=cid, mode=st["mode"], total=n or max(live, 1))
+    cleaner.JOBS[cid] = job
+    title = (db.chat(cid) or {"title": str(cid)})["title"]
+
+    async def updater():
+        tick = 0
+        interval = 1.2 if private else 3.0     # القروبات لها حد تعديلات أقل
+        while not job.finished:
+            await safe_edit(msg, *ui.progress(job, tick, title))
+            tick += 1
+            await asyncio.sleep(interval)
+
+    up = asyncio.create_task(updater())
+    try:
+        exclude = await sync_admins(cid) | {BOT_ID}
+        if not n:
+            job.total = max(live - len(exclude), 1)
+        for rnd in range(MAX_ROUNDS):
+            job.phase = "fetch"
+            await fetch_members(cid, job, live, force=rnd > 0)
+            if job.stopped:
+                break
+            remaining = (n - job.done - job.skipped) if n else 10 ** 9
+            if remaining <= 0:
+                break
+            targets = db.pick_targets(cid, st["target"], min(remaining, 10 ** 6), exclude=exclude)
+            if not targets:
+                break
+            if not n:
+                job.total = max(job.total, job.processed + len(targets))
+            before = job.processed
+            await cleaner.run(bot, job, targets, CONCURRENCY)
+            if job.stopped or not scanner.available() or job.processed == before:
+                break
+        if n:
+            job.total = max(min(job.total, job.processed), 1)
+        else:
+            job.total = max(job.processed, 1)
+    except Exception as e:  # noqa: BLE001
+        log.exception("clean failed")
+        job.err(f"{type(e).__name__}: {e}")
+    finally:
+        job.finished = True
+        cleaner.JOBS.pop(cid, None)
+        await asyncio.gather(up, return_exceptions=True)
+
+    text, markup = ui.summary(job, title, private)
+    if private:
+        try:
+            await msg.delete()
+        except TelegramBadRequest:
+            pass
+        await bot.send_message(msg.chat.id, text, reply_markup=markup,
+                               message_effect_id=ui.FX_POOP if job.done == 0 else ui.FX_PARTY)
+    else:
+        await safe_edit(msg, text, markup)
+
+
+# ================= الخاص =================
+async def show_home(m: Message, u: User, edit=False, fx=None):
+    text, markup = ui.home(is_owner(u), db.words(), db.gsettings())
+    if edit:
+        await safe_edit(m, text, markup)
+    else:
+        await m.answer(text, reply_markup=markup, message_effect_id=fx)
 
 
 @dp.message(CommandStart(), F.chat.type == ChatType.PRIVATE)
-async def start(m: Message, command: CommandObject):
-    arg = command.args or ""
-    if arg.startswith("g") and arg[1:].lstrip("-").isdigit():
-        cid = int(arg[1:])
-        if db.chat(cid) and await is_admin(cid, m.from_user.id):
-            text, markup = await render_dashboard(cid)
-            await m.answer(text, reply_markup=markup, message_effect_id=ui.FX_FIRE)
+async def start(m: Message):
+    u = m.from_user
+    STATE.pop(u.id, None)
+    if not owners():
+        db.set_kv("owner_id", u.id)
+        await m.answer("👑 <b>صرت مالك البوت!</b>\nمحد يقدر يستخدمه إلا أنت واللي تضيفهم.",
+                       message_effect_id=ui.FX_FIRE)
+    if not can_use(u):
+        await m.answer("🔒 هذا البوت خاص.")
+        return
+    await show_home(m, u, fx=ui.FX_HEART)
+
+
+@dp.message(Command("clean"), F.chat.type == ChatType.PRIVATE)
+async def private_clean(m: Message):
+    if can_use(m.from_user):
+        text, markup = ui.groups(db.chats())
+        await m.answer(text, reply_markup=markup)
+
+
+@dp.message(F.chat.type == ChatType.PRIVATE)
+async def private_input(m: Message):
+    u = m.from_user
+    state = STATE.get(u.id)
+    if not state or not can_use(u):
+        return
+    kind = state[0]
+
+    if kind == "add_user" and is_owner(u):
+        uid, uname, name = None, None, ""
+        if m.forward_from:
+            uid, uname, name = m.forward_from.id, m.forward_from.username, m.forward_from.full_name
+        elif m.text:
+            t = m.text.strip()
+            if t.lstrip("-").isdigit():
+                uid = int(t)
+            else:
+                if "t.me/" in t:
+                    t = t.rstrip("/").rsplit("/", 1)[-1]
+                t = t.lstrip("@")
+                if t and t.replace("_", "").isalnum() and t.isascii():
+                    uname = t
+        if not uid and not uname:
+            await m.answer("❌ ما فهمت. أرسل يوزر مثل <code>@name</code> أو آيدي رقم."
+                           + ("\n<i>(التحويل ما زبط لأن حسابه مخفي، أرسل يوزره)</i>" if m.forward_origin else ""))
             return
-    text, markup = ui.home(await my_groups(m.from_user.id))
-    await m.answer(text, reply_markup=markup, message_effect_id=ui.FX_HEART)
+        if uid and not name:
+            try:
+                c = await bot.get_chat(uid)
+                name, uname = c.full_name, c.username or uname
+            except TelegramBadRequest:
+                pass
+        db.add_allowed(uid, uname, name or (f"@{uname}" if uname else str(uid)))
+        STATE.pop(u.id, None)
+        await m.answer(f"✅ تمت الإضافة: <b>{name or uname or uid}</b>", message_effect_id=ui.FX_LIKE)
+        text, markup = ui.users(db.allowed_list())
+        await m.answer(text, reply_markup=markup)
+
+    elif kind == "add_word" and is_owner(u) and m.text:
+        w = m.text.strip()
+        if len(w) > 20 or " " in w or w.startswith("/"):
+            await m.answer("❌ الكلمة لازم تكون كلمة وحدة وأقل من 20 حرف.")
+            return
+        db.add_word(w)
+        STATE.pop(u.id, None)
+        await m.answer(f"✅ انضافت الكلمة: <code>{w}</code>", message_effect_id=ui.FX_LIKE)
+        text, markup = ui.words_screen(db.words())
+        await m.answer(text, reply_markup=markup)
+
+    elif kind == "set_count" and is_owner(u):
+        n = parse_count(m.text)
+        if n is None:
+            await m.answer("❌ اكتب رقم بس.")
+            return
+        db.set_kv("count", n)
+        STATE.pop(u.id, None)
+        text, markup = ui.settings(db.gsettings())
+        await m.answer(text, reply_markup=markup)
+
+    elif kind == "custom":
+        n = parse_count(m.text)
+        if n is None:
+            await m.answer("❌ اكتب رقم بس.")
+            return
+        cid = state[1]
+        STATE.pop(u.id, None)
+        await start_private_clean(m.chat.id, cid, n)
 
 
-@dp.message(F.chat.type == ChatType.PRIVATE, F.text.regexp(r"^\d+$"))
-async def custom_count(m: Message):
-    pending = WAITING_COUNT.pop(m.from_user.id, None)
-    if not pending:
-        return
-    cid, _ = pending
-    if not await is_admin(cid, m.from_user.id):
-        return
-    n = int(m.text)
-    st = db.settings(cid)
-    avail = db.count_targets(cid, st["target"])
-    if n <= 0 or avail == 0:
-        await m.answer("❌ ما فيه أعضاء متاحين بهذا العدد.", message_effect_id=ui.FX_POOP)
-        return
+async def start_private_clean(user_chat: int, cid: int, n: int):
     if cid in cleaner.JOBS:
-        await m.answer("⏳ فيه تنظيف شغال الحين")
+        await bot.send_message(user_chat, "⏳ فيه تنظيف شغال الحين")
         return
-    msg = await m.answer("🚀 <b>انطلقنا!</b>", message_effect_id=ui.FX_FIRE)
-    await start_cleaning(msg, cid, min(n, avail), st)
+    if not await bot_can_ban(cid):
+        await bot.send_message(user_chat, "⚠️ البوت مو مشرف بهذا القروب أو ما عنده صلاحية الحظر.")
+        return
+    msg = await bot.send_message(user_chat, "🚀 <b>انطلقنا!</b>", message_effect_id=ui.FX_FIRE)
+    await run_clean(cid, n, msg, private=True)
 
 
 # ================= الأزرار =================
-@dp.callback_query(F.data == "home")
-async def cb_home(c: CallbackQuery):
-    text, markup = ui.home(await my_groups(c.from_user.id))
-    await safe_edit(c.message, text, markup)
-    await c.answer("🔄 تم التحديث")
+KEEP_STATE = {"ua", "wa", "scu", "cu"}
 
 
-@dp.callback_query(F.data.regexp(r"^[a-zA-Z]+:-?\d+"))
-async def cb_router(c: CallbackQuery):
-    parts = c.data.split(":")
-    action, cid = parts[0], int(parts[1])
-    arg = parts[2] if len(parts) > 2 else None
+@dp.callback_query()
+async def on_button(c: CallbackQuery):
+    u = c.from_user
+    if not can_use(u):
+        await c.answer("🔒 هذا البوت خاص", show_alert=True)
+        return
+    d = c.data or ""
+    msg = c.message
+    owner = is_owner(u)
+    parts = d.split(":")
+    act = parts[0]
 
-    if not db.chat(cid) or not await is_admin(cid, c.from_user.id):
-        await c.answer("⛔ لازم تكون مشرف بصلاحية الحظر", show_alert=True)
+    # ---- إيقاف (يشتغل بالقروب والخاص) ----
+    if act == "x":
+        job = cleaner.JOBS.get(int(parts[1]))
+        if job:
+            job.stopped = True
+        await c.answer("⏹ جاري الإيقاف...")
         return
 
-    st = db.settings(cid)
-
-    if action == "g":
-        WAITING_COUNT.pop(c.from_user.id, None)
-        await safe_edit(c.message, *await render_dashboard(cid))
+    if not msg or msg.chat.type != ChatType.PRIVATE:
         await c.answer()
+        return
+    if act not in KEEP_STATE:
+        STATE.pop(u.id, None)
 
-    elif action == "T":
-        await safe_edit(c.message, *ui.choose_target(cid, st["target"]))
-        await c.answer()
+    if act == "home":
+        await show_home(msg, u, edit=True)
+    elif act == "groups":
+        await safe_edit(msg, *ui.groups(db.chats()))
 
-    elif action == "t" and arg in ui.TARGETS:
-        db.set_setting(cid, "target", arg)
-        await safe_edit(c.message, *await render_dashboard(cid))
-        await c.answer(f"✅ {ui.TARGETS[arg]}")
+    # ---- المسموح لهم (للمالك) ----
+    elif act == "users" and owner:
+        await safe_edit(msg, *ui.users(db.allowed_list()))
+    elif act == "ua" and owner:
+        STATE[u.id] = ("add_user",)
+        await msg.answer(ui.ASK_USER)
+    elif act == "ud" and owner:
+        db.del_allowed(int(parts[1]))
+        await safe_edit(msg, *ui.users(db.allowed_list()))
+        await c.answer("🗑 انشال")
+        return
 
-    elif action == "M":
-        await safe_edit(c.message, *ui.choose_mode(cid, st["mode"]))
-        await c.answer()
+    # ---- الكلمات (للمالك) ----
+    elif act == "words" and owner:
+        await safe_edit(msg, *ui.words_screen(db.words()))
+    elif act == "wa" and owner:
+        STATE[u.id] = ("add_word",)
+        await msg.answer(ui.ASK_WORD)
+    elif act == "wd" and owner:
+        db.del_word(d[3:])
+        await safe_edit(msg, *ui.words_screen(db.words()))
+        await c.answer("🗑 انشالت")
+        return
 
-    elif action == "m" and arg in ui.MODES:
-        db.set_setting(cid, "mode", arg)
-        await safe_edit(c.message, *await render_dashboard(cid))
-        await c.answer(f"✅ {ui.MODES[arg]}")
+    # ---- الإعدادات (للمالك) ----
+    elif act == "settings" and owner:
+        await safe_edit(msg, *ui.settings(db.gsettings()))
+    elif act == "sc" and owner:
+        await safe_edit(msg, *ui.pick_default_count(db.gsettings()["count"]))
+    elif act == "scu" and owner:
+        STATE[u.id] = ("set_count",)
+        await msg.answer(ui.ASK_COUNT)
+    elif act == "st" and owner:
+        await safe_edit(msg, *ui.pick_target(db.gsettings()["target"]))
+    elif act == "sm" and owner:
+        await safe_edit(msg, *ui.pick_mode(db.gsettings()["mode"]))
+    elif act == "set" and owner and len(parts) == 3:
+        key, val = parts[1], parts[2]
+        if (key == "target" and val in ui.TARGETS) or (key == "mode" and val in ui.MODES) \
+                or (key == "count" and val.isdigit()):
+            db.set_kv(key, val)
+        await safe_edit(msg, *ui.settings(db.gsettings()))
+        await c.answer("✅ انحفظ")
+        return
 
-    elif action == "c":
+    # ---- القروبات ----
+    elif act == "g":
+        cid = int(parts[1])
+        if not db.chat(cid):
+            await c.answer("القروب مو موجود", show_alert=True)
+            return
+        try:
+            live = await bot.get_chat_member_count(cid)
+        except TelegramBadRequest:
+            live = 0
+        await safe_edit(msg, *ui.dashboard(db.chat(cid), live, db.count_members(cid),
+                                           db.gsettings(), scanner.available()))
+    elif act == "c":
+        cid = int(parts[1])
         if cid in cleaner.JOBS:
             await c.answer("⏳ فيه تنظيف شغال الحين", show_alert=True)
             return
         await c.answer("⚡")
-        await ensure_members(cid, c.message)
+        job = cleaner.Job(chat_id=cid, mode="kick", total=1)
+        await safe_edit(msg, *ui.progress(job, 0, db.chat(cid)["title"]))
+        try:
+            live = await bot.get_chat_member_count(cid)
+        except TelegramBadRequest:
+            live = 0
+        await fetch_members(cid, job, live, force=False)
         await sync_admins(cid)
-        avail = db.count_targets(cid, st["target"])
-        if avail == 0:
-            await safe_edit(c.message, "😅 ما فيه أعضاء بهذا الهدف، جرّب تغيّر الهدف.",
-                            ui.kb([ui.b("⬅️ رجوع", f"g:{cid}", ButtonStyle.PRIMARY)]))
+        avail = db.count_targets(cid, db.gsettings()["target"])
+        if not avail:
+            await safe_edit(msg, "😅 ما فيه أعضاء بهذا الهدف.", ui.kb([ui.b("⬅️ رجوع", f"g:{cid}")]))
             return
-        await safe_edit(c.message, *ui.choose_count(cid, avail))
-
-    elif action == "cu":
-        WAITING_COUNT[c.from_user.id] = (cid, c.message.message_id)
-        await c.answer()
-        await c.message.answer("✍️ اكتب العدد اللي تبيه (رقم بس):")
-
-    elif action == "n" and arg and arg.isdigit():
-        if cid in cleaner.JOBS:
-            await c.answer("⏳ فيه تنظيف شغال الحين", show_alert=True)
-            return
-        await c.answer("🚀 انطلقنا!")
-        await start_cleaning(c.message, cid, int(arg), st)
-
-    elif action == "x":
-        job = cleaner.JOBS.get(cid)
-        if job:
-            job.stopped = True
-        await c.answer("⏹ جاري الإيقاف...")
-
+        await safe_edit(msg, *ui.pick_count(cid, avail))
+        return
+    elif act == "cu":
+        STATE[u.id] = ("custom", int(parts[1]))
+        await msg.answer(ui.ASK_COUNT)
+    elif act == "n":
+        await c.answer("🚀")
+        try:
+            await msg.delete()
+        except TelegramBadRequest:
+            pass
+        await start_private_clean(msg.chat.id, int(parts[1]), int(parts[2]))
+        return
     else:
-        await c.answer()
-
-
-# ================= التنظيف =================
-async def start_cleaning(msg: Message, cid: int, n: int, st: dict):
-    me = await bot.get_me()
-    admins = await sync_admins(cid)
-    targets = db.pick_targets(cid, st["target"], n, exclude=admins | {me.id})
-    if not targets:
-        await safe_edit(msg, "😅 ما لقيت أحد أنظفه.", ui.kb([ui.b("⬅️ رجوع", f"g:{cid}")]))
+        await c.answer("🔒 للمالك بس" if not owner else "")
         return
-
-    job = cleaner.Job(chat_id=cid, targets=targets, mode=st["mode"])
-    task = asyncio.create_task(cleaner.run(bot, job, CONCURRENCY))
-
-    tick = 0
-    while not task.done():
-        await safe_edit(msg, *ui.progress(job, tick))
-        tick += 1
-        await asyncio.sleep(1.2)
-    await task
-
-    title = db.chat(cid)["title"]
-    text, markup = ui.summary(job, title)
-    try:
-        await msg.delete()
-    except TelegramBadRequest:
-        pass
-    fx = ui.FX_POOP if job.done == 0 else ui.FX_PARTY
-    await msg.answer(text, reply_markup=markup, message_effect_id=fx)
-
-
-async def ensure_members(cid: int, msg: Message):
-    """يجلب قائمة الأعضاء تلقائياً (بدون ما تضغط شي) لو آخر جلب قديم."""
-    if not scanner.available() or cid in SCANNING:
-        return
-    if time.time() - LAST_SCAN.get(cid, 0) < SCAN_TTL:
-        return
-    SCANNING.add(cid)
-    tick = 0
-
-    async def progress(n):
-        nonlocal tick
-        tick += 1
-        await safe_edit(msg, f"{ui.SPINNER[tick % 4]} <b>جاري التجهيز...</b>\n\n⚡ {n:,} عضو")
-
-    try:
-        await progress(0)
-        await scanner.scan(cid, TOKEN, progress)
-        LAST_SCAN[cid] = time.time()
-    except Exception:  # noqa: BLE001
-        # لو فشل الجلب نكمّل باللي نعرفهم بدل ما نوقف، وما نعيد المحاولة إلا بعد شوي
-        log.exception("member fetch failed")
-        LAST_SCAN[cid] = time.time()
-    finally:
-        SCANNING.discard(cid)
+    await c.answer()
 
 
 # ================= تشغيل =================
 async def main():
-    global BOT_USERNAME
+    global BOT_ID
     me = await bot.get_me()
-    BOT_USERNAME = me.username
-    await bot.set_my_commands([
-        BotCommand(command="start", description="لوحة التحكم ✨"),
-        BotCommand(command="clean", description="فتح لوحة التنظيف 🧹"),
-    ])
-    log.info("Running as @%s", BOT_USERNAME)
-    # chat_member لازم يكون مطلوب صراحة عشان نتتبع الدخول والخروج
+    BOT_ID = me.id
+    await bot.set_my_commands([BotCommand(command="start", description="لوحة التحكم ✨"),
+                               BotCommand(command="clean", description="القروبات 🧹")],
+                              scope=BotCommandScopeAllPrivateChats())
+    await bot.set_my_commands([BotCommand(command="clean", description="تنظيف على طول 🧹")],
+                              scope=BotCommandScopeAllGroupChats())
+    log.info("Running as @%s | owners=%s | full member list=%s",
+             me.username, owners() or "first /start", scanner.available())
     await dp.start_polling(bot, allowed_updates=[
         "message", "callback_query", "my_chat_member", "chat_member",
     ])
 
-
-BOT_USERNAME = ""
 
 if __name__ == "__main__":
     asyncio.run(main())
