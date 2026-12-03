@@ -648,6 +648,13 @@ async def main():
                               scope=BotCommandScopeAllGroupChats())
     log.info("Running as @%s | owners=%s | full member list=%s",
              me.username, (OWNER_IDS | OWNER_USERNAMES) or "NOT SET", scanner.available())
+    if not me.can_read_all_group_messages:
+        log.warning("=" * 60)
+        log.warning("تنبيه: وضع الخصوصية مفعّل! البوت ما يشوف كلمات التنظيف بالقروب.")
+        log.warning("الحل: @BotFather -> /setprivacy -> اختر البوت -> Disable")
+        log.warning("وبعدها اطرد البوت من القروب وضيفه من جديد.")
+        log.warning("(أمر /clean يشتغل على كل حال)")
+        log.warning("=" * 60)
     await dp.start_polling(bot, allowed_updates=[
         "message", "callback_query", "my_chat_member", "chat_member",
     ])

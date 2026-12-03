@@ -187,7 +187,14 @@ ASK_COUNT = "✍️ اكتب العدد اللي تبيه (رقم بس):"
 def groups(gs):
     text = f"<b>🏘 القروبات</b>\n{LINE}\n"
     if not gs:
-        text += "<i>ما فيه قروبات. ضيفني مشرف بقروبك.</i>"
+        text += (
+            "<i>ما فيه قروبات بعد.</i>\n\n"
+            "عشان يظهر القروب هنا لازم أول:\n"
+            "1️⃣ من <b>@BotFather</b> ← <code>/setprivacy</code> ← اختر بوتك ← <b>Disable</b>\n"
+            "2️⃣ اطردني من القروب وأضفني من جديد <b>مشرف</b> مع صلاحية الحظر\n\n"
+            "<blockquote>بدون هالخطوة ما أشوف الرسائل ولا كلمات التنظيف. "
+            "أو اكتب <code>/clean</code> بالقروب مباشرة وبيشتغل.</blockquote>"
+        )
     rows = [[b(f"👥 {escape(g['title'] or 'قروب')}", f"g:{g['chat_id']}")] for g in gs]
     return text, kb(*rows, [b("🔄 تحديث", "groups")], [b("⬅️ رجوع", "home")])
 
