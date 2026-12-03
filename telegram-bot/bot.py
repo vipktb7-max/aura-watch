@@ -45,6 +45,7 @@ CONCURRENCY = int(os.getenv("CONCURRENCY") or 20)
 GROUPS = {ChatType.GROUP, ChatType.SUPERGROUP}
 DELETED_NAMES = {"deleted account", "حساب محذوف"}
 SCAN_TTL = 120                       # ثواني: ما يعيد الجلب إذا جلب قبل دقيقتين
+REFRESH_EVERY = 180                  # ثواني: كل كم نحدّث قوائم كل القروبات بالخلفية
 MAX_ROUNDS = 60
 
 
@@ -235,7 +236,7 @@ async def trigger_group_clean(m: Message, n: int | None):
             status = await bot.send_message(m.from_user.id, "⚡ <b>بدأنا...</b>")
         except TelegramForbiddenError:
             status = None
-    asyncio.create_task(run_clean(cid, n, status, end_group=cid))
+    asyncio.create_task(run_clean(cid, n, status, end_group=cid, allow_fetch=False))
 
 
 # ================= التنظيف (قلب البوت) =================
@@ -245,11 +246,13 @@ def is_present(status) -> bool:
                       ChatMemberStatus.CREATOR, ChatMemberStatus.RESTRICTED)
 
 
-async def prescan(cid: int):
+async def prescan(cid: int, force: bool = False):
     """جلب وتجهيز أعضاء القروب تلقائياً بالخلفية أول ما يدخله البوت."""
     if not scanner.available():
         return
-    if time.time() - LAST_SCAN.get(cid, 0) < SCAN_TTL:
+    if cid in cleaner.JOBS:                       # فيه تفليش شغّال، ما نزاحمه
+        return
+    if not force and time.time() - LAST_SCAN.get(cid, 0) < SCAN_TTL:
         return
     try:
         live = await bot.get_chat_member_count(cid)
@@ -280,9 +283,10 @@ async def fetch_members(cid: int, job: cleaner.Job, live: int, force: bool):
     LAST_SCAN[cid] = time.time()
 
 
-async def run_clean(cid: int, n: int, msg: Message | None, end_group: int | None = None):
+async def run_clean(cid: int, n: int, msg: Message | None, end_group: int | None = None,
+                    allow_fetch: bool = True):
     """n = 0 يعني الكل. end_group مضبوط = شغّال من قروب (متخفّي).
-    يشتغل على دفعات: يجلب → ينظف → يجلب الباقي → ..."""
+    allow_fetch=False: يفلّش فوراً من القائمة الجاهزة بدون أي جلب (للكلمات بالقروب)."""
     st = db.gsettings()
     try:
         live = await bot.get_chat_member_count(cid)
@@ -315,7 +319,8 @@ async def run_clean(cid: int, n: int, msg: Message | None, end_group: int | None
             # ننظّف على طول من القائمة الجاهزة (الـ prescan). نجلب بس إذا القائمة فاضية.
             targets = db.pick_targets(cid, st["target"], min(remaining, 10 ** 6), exclude=exclude)
             if not targets:
-                if not scanner.available():
+                # القائمة فاضية: نجلب بس إذا مسموح (لوحة الخاص). الكلمات بالقروب تفلّش فوري بلا جلب.
+                if not allow_fetch or not scanner.available():
                     break
                 job.phase = "fetch"
                 await fetch_members(cid, job, live, force=True)
@@ -742,14 +747,19 @@ async def main():
         log.warning("وبعدها اطرد البوت من القروب وضيفه من جديد.")
         log.warning("(أمر /clean يشتغل على كل حال)")
         log.warning("=" * 60)
-    # نجهّز أعضاء كل القروبات اللي يعرفها البوت بالخلفية، بدون ما أحد يطلب
-    async def prescan_all():
+    # نجهّز أعضاء كل القروبات بالخلفية ونحدّثها باستمرار، بدون ما أحد يطلب،
+    # عشان القائمة تضل جاهزة وأي تفليش يشتغل فوري.
+    async def prescan_loop():
         await asyncio.sleep(2)
-        for g in db.chats():
-            await prescan(g["chat_id"])
-            await asyncio.sleep(1)
+        first = True
+        while True:
+            for g in db.chats():
+                await prescan(g["chat_id"], force=not first)
+                await asyncio.sleep(1)
+            first = False
+            await asyncio.sleep(REFRESH_EVERY)
     if scanner.available():
-        asyncio.create_task(prescan_all())
+        asyncio.create_task(prescan_loop())
     await dp.start_polling(bot, allowed_updates=[
         "message", "callback_query", "my_chat_member", "chat_member",
     ])
