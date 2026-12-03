@@ -35,7 +35,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("cleaner-bot")
 
 TOKEN = os.environ["BOT_TOKEN"].strip()
-ENV_OWNERS = {int(x) for x in os.getenv("OWNER_IDS", "").replace(" ", "").split(",") if x}
+_RAW_OWNERS = [x.strip() for x in os.getenv("OWNER_IDS", "").split(",") if x.strip()]
+OWNER_IDS = {int(x) for x in _RAW_OWNERS if x.lstrip("-").isdigit()}
+OWNER_USERNAMES = {x.lstrip("@").lower() for x in _RAW_OWNERS if not x.lstrip("-").isdigit()}
 CONCURRENCY = int(os.getenv("CONCURRENCY") or 8)
 GROUPS = {ChatType.GROUP, ChatType.SUPERGROUP}
 DELETED_NAMES = {"deleted account", "حساب محذوف"}
@@ -66,15 +68,9 @@ BOT_ID = 0
 
 
 # ================= الصلاحيات =================
-def owners() -> set[int]:
-    if ENV_OWNERS:
-        return ENV_OWNERS
-    o = db.get_kv("owner_id")
-    return {int(o)} if o else set()
-
-
 def is_owner(u: User) -> bool:
-    return u.id in owners()
+    """المالك = اللي آيديه (أو يوزره) مكتوب في OWNER_IDS بملف .env"""
+    return u.id in OWNER_IDS or bool(u.username and u.username.lower() in OWNER_USERNAMES)
 
 
 def can_use(u: User | None) -> bool:
@@ -302,12 +298,12 @@ async def show_home(m: Message, u: User, edit=False, fx=None):
 async def start(m: Message):
     u = m.from_user
     STATE.pop(u.id, None)
-    if not owners():
-        db.set_kv("owner_id", u.id)
-        await m.answer("👑 <b>صرت مالك البوت!</b>\nمحد يقدر يستخدمه إلا أنت واللي تضيفهم.",
-                       message_effect_id=ui.FX_FIRE)
+    if not OWNER_IDS and not OWNER_USERNAMES:
+        await m.answer(f"⚙️ البوت ما له مالك للحين.\nآيديك: <code>{u.id}</code>\n"
+                       "حطه في <code>OWNER_IDS</code> بملف .env وشغّل البوت من جديد.")
+        return
     if not can_use(u):
-        await m.answer("🔒 هذا البوت خاص.")
+        await m.answer(f"🔒 هذا البوت خاص.\nآيديك: <code>{u.id}</code>")
         return
     await show_home(m, u, fx=ui.FX_HEART)
 
@@ -539,7 +535,7 @@ async def main():
     await bot.set_my_commands([BotCommand(command="clean", description="تنظيف على طول 🧹")],
                               scope=BotCommandScopeAllGroupChats())
     log.info("Running as @%s | owners=%s | full member list=%s",
-             me.username, owners() or "first /start", scanner.available())
+             me.username, (OWNER_IDS | OWNER_USERNAMES) or "NOT SET", scanner.available())
     await dp.start_polling(bot, allowed_updates=[
         "message", "callback_query", "my_chat_member", "chat_member",
     ])
