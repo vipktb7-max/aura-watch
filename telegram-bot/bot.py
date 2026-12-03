@@ -100,6 +100,18 @@ async def sync_admins(chat_id: int) -> set[int]:
     return ids
 
 
+async def refresh_titles(chats):
+    """نجيب اسم القروب الحقيقي من تيليجرام بدل أي اسم قديم أو رقم."""
+    async def one(cid):
+        try:
+            ch = await bot.get_chat(cid)
+            if ch.title:
+                db.add_chat(cid, ch.title)
+        except Exception:  # noqa: BLE001
+            pass
+    await asyncio.gather(*(one(g["chat_id"]) for g in chats), return_exceptions=True)
+
+
 async def safe_edit(msg: Message, text, markup=None):
     try:
         await msg.edit_text(text, reply_markup=markup)
@@ -354,6 +366,7 @@ async def start(m: Message):
 @dp.message(Command("clean"), F.chat.type == ChatType.PRIVATE)
 async def private_clean(m: Message):
     if can_use(m.from_user):
+        await refresh_titles(db.chats())
         text, markup = ui.groups(db.chats())
         await m.answer(text, reply_markup=markup)
 
@@ -509,6 +522,7 @@ async def on_button(c: CallbackQuery):
     if act == "home":
         await show_home(msg, u, edit=True)
     elif act == "groups":
+        await refresh_titles(db.chats())
         await safe_edit(msg, *ui.groups(db.chats()))
 
     # ---- المسموح لهم (للمالك) ----
@@ -572,6 +586,12 @@ async def on_button(c: CallbackQuery):
         if not db.chat(cid):
             await c.answer("القروب مو موجود", show_alert=True)
             return
+        try:
+            ch = await bot.get_chat(cid)
+            if ch.title:
+                db.add_chat(cid, ch.title)
+        except Exception:  # noqa: BLE001
+            pass
         try:
             live = await bot.get_chat_member_count(cid)
         except TelegramBadRequest:

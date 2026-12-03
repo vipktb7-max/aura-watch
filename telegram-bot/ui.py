@@ -188,7 +188,7 @@ def groups(gs):
     text = f"<b>🏘 القروبات</b>\n{LINE}\n"
     if not gs:
         text += "<i>ما فيه قروبات. ضيفني مشرف بقروبك.</i>"
-    rows = [[b(f"👥 {g['title']}", f"g:{g['chat_id']}")] for g in gs]
+    rows = [[b(f"👥 {escape(g['title'] or 'قروب')}", f"g:{g['chat_id']}")] for g in gs]
     return text, kb(*rows, [b("🔄 تحديث", "groups")], [b("⬅️ رجوع", "home")])
 
 
