@@ -38,6 +38,7 @@ body.game-khalis { --felt-a: #3d2c86; --felt-b: #251a5e; --felt-c: #150e3a; }
   color: #fff; text-align: center; }
 .seat .count.one { background: #f43f5e; animation: beat .8s ease-in-out infinite; }
 @keyframes beat { 50% { transform: scale(1.18); } }
+.seat .tag.pts { background: rgb(233 185 73 / 22%); color: var(--gold); font-weight: 700; }
 .seat .tag.aura { background: linear-gradient(90deg, #8b5cf6, #f5b82e); color: #fff; font-weight: 800; }
 
 /* the buttons above your hand */

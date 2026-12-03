@@ -25,7 +25,7 @@
   const guest = qs.get("guest") || "";
 
   const A = { st: null, offset: 0, tg };
-  let ws = null, retry = 800, toastTimer = null, lastHand = -1, game = null;
+  let ws = null, retry = 800, toastTimer = null, lastHand = -1, game = null, slowTimer = null;
 
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function notice(t) { $("notice-text").textContent = t; $("notice").hidden = !t; }
@@ -282,8 +282,21 @@
   }
 
   // ---------------------------------------------------------------- the frame around every table
+  const seatName = (i) => (i === A.st.you ? "انت" : ((A.st.seats[i] || {}).name || "لاعب"));
+  // each for himself («solo»): you on one side, whoever leads among the others on the other
+  function renderSoloBar() {
+    const st = A.st, G = st.game, sc = (G && G.scores) || [], q = st.series || [];
+    const me = st.you, mineSeat = me == null ? 0 : me;
+    const lead = sc.map((v, i) => [v, i]).filter((x) => x[1] !== mineSeat).sort((a, b) => b[0] - a[0])[0];
+    $("tn0").textContent = seatName(mineSeat); $("s0").textContent = sc[mineSeat] || 0; $("q0").textContent = q[mineSeat] || 0;
+    $("tn1").textContent = lead ? seatName(lead[1]) : "—"; $("s1").textContent = lead ? lead[0] : 0;
+    $("q1").textContent = lead ? (q[lead[1]] || 0) : 0;
+    document.querySelector(".team.t0").classList.toggle("mine", me != null);
+    document.querySelector(".team.t1").classList.remove("mine");
+  }
   function renderBar() {
     const st = A.st, G = st.game;
+    if (st.solo) return renderSoloBar();
     const scores = (G && G.scores) || [0, 0];
     $("s0").textContent = scores[0]; $("s1").textContent = scores[1];
     for (const t of [0, 1]) {
@@ -328,7 +341,17 @@
   function renderOver() {
     const st = A.st, G = st.game;
     $("over").hidden = true;
-    if (G && G.phase === "over") {
+    if (G && G.phase === "over" && st.solo) {
+      $("over").hidden = false;
+      const mine = G.winner === st.you, q = st.series || [];
+      $("over-text").textContent = mine ? "فزت! 🎉" : `فاز ${seatName(G.winner)}`;
+      $("over-score").textContent = G.scores.map((v, i) => `${seatName(i)} ${v}`).join(" • ");
+      $("over-series").textContent = `الفوز بهالغرفه ↤︎ ${G.scores.map((v, i) => `${seatName(i)} ${q[i] || 0}`).join(" • ")}`;
+      $("again").hidden = st.you == null || st.closed;
+      const key = `${st.room}.${q.join("-")}`;
+      if (A.ready && key !== overSound) sfx(st.you == null || mine ? "win" : "lose");
+      overSound = key;
+    } else if (G && G.phase === "over") {
       $("over").hidden = false;
       const mine = myTeam() === G.winner;
       $("over-text").textContent = myTeam() < 0 ? `فاز ${teamName(G.winner)}` : (mine ? "فزتوا! 🎉" : "خسرتوا هالمره");
@@ -406,7 +429,11 @@
     let url = `${proto}://${server}/ws?room=${encodeURIComponent(roomId)}&init=${encodeURIComponent(init)}`;
     if (guest) url += `&guest=${encodeURIComponent(guest)}`;
     ws = new WebSocket(url);
-    ws.onopen = () => { retry = 800; notice(""); send({ t: "ping" }); };
+    // never a silent empty table: say we're connecting, and say so plainly if the server doesn't answer
+    if (!A.st) notice("لحظه، يتصل بالسيرفر…");
+    clearTimeout(slowTimer);
+    slowTimer = setTimeout(() => { if (!A.st) notice("الاتصال بطيء… تأكد من النت، او سكر اللعبه وافتحها مره ثانيه"); }, 9000);
+    ws.onopen = () => { retry = 800; send({ t: "ping" }); };
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === "pong") { A.offset = m.now * 1000 - Date.now(); return; }
@@ -417,7 +444,7 @@
         }
         return toast(m.why, 1800);
       }
-      if (m.t === "state") { A.st = m; A.busy = false; render(); }
+      if (m.t === "state") { if (!$("notice").hidden) notice(""); clearTimeout(slowTimer); A.st = m; A.busy = false; render(); }
       if (m.t === "profile") showProfile(m);
       if (m.t === "chat") onChat(m);
       if (m.t === "voice") onVoice(m);

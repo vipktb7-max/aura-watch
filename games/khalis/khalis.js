@@ -82,18 +82,19 @@
   function posOf(seat) {
     const G = A.st && A.st.game, me = A.you();
     if (G && G.players === 2) return seat === me ? "bottom" : "top";
+    if (G && G.players === 3) return ["bottom", "right", "left"][(seat - me + 3) % 3];
     return POS[(seat - me + 4) % 4];
   }
   const seatBox = (seat) => document.querySelector(`.seat[data-pos="${posOf(seat)}"]`);
   A.seatAnchor = (seat) => { const b = seatBox(seat); return b && (b.querySelector(".avatar") || b); };
 
   function seats(st) {
-    const G = st.game, mine = A.myTeam() < 0 ? 0 : A.myTeam();
+    const G = st.game;
     for (const b of document.querySelectorAll(".seat")) { b.innerHTML = ""; b.className = "seat"; }
     for (let seat = 0; seat < 4; seat++) {
       if (G && seat >= G.players) continue;
       const box = seatBox(seat), p = st.seats[seat];
-      if (seat % 2 === mine) box.classList.add("us");
+      if (seat === st.you) box.classList.add("us");
       if (!p) {
         if (!G) {
           const b = el("button", "sit", st.you == null ? `اجلس هنا\nكرسي ${seat + 1}` : `كرسي ${seat + 1}`);
@@ -110,6 +111,7 @@
       if (!G) continue;
       const n = G.counts[seat];
       box.append(el("span", `count${n === 1 ? " one" : ""}`, `${n} ${n === 1 ? "ورقه" : "اوراق"}`));
+      box.append(el("span", "tag pts", `${G.scores[seat]} نقطه`));
       if (G.called === seat || (n === 1 && G.open_call !== seat)) box.append(el("span", "tag aura", "اورا!"));
       if (seat !== st.you) {
         const backs = el("div", "backs");
@@ -120,7 +122,7 @@
   }
 
   // ---------------------------------------------------------------- the middle
-  let pileStack = [], pileKey = "";
+  let pileStack = [], pileKey = "", pileHand = null;
   function center(st) {
     const G = st.game;
     $("center").hidden = !G;
@@ -129,7 +131,7 @@
     if (!deck.querySelector(".kcard")) for (let i = 0; i < 3; i++) deck.prepend(cardEl("back"));
     $("deck-n").textContent = `${G.deck} ورقه`;
     deck.classList.toggle("can", !!G.can_draw && !A.busy);
-    if (pileStack[pileStack.length - 1] !== G.top) pileStack = [G.top];
+    if (pileStack[pileStack.length - 1] !== G.top || pileHand !== G.hand_no) { pileStack = [G.top]; pileHand = G.hand_no; }
     const key = pileStack.join(",");
     if (key !== pileKey) {
       pileKey = key;
@@ -191,6 +193,11 @@
     } else if (e.k === "last") {
       if (e.seat !== st.you) fly(e.card, A.seatAnchor(e.seat), $("pile"));
       A.sfx("card"); A.say(`${nameOf(st, e.victim)} سحب ${e.took} 😬`);
+    } else if (e.k === "deal") {
+      pileStack = [e.card]; pileHand = e.hand; A.sfx("deal");
+      if (e.hand > 1) A.say(`الجوله ${e.hand} • يوزع ${nameOf(st, e.dealer)}`);
+    } else if (e.k === "pick") {
+      A.say(`${who} اختار ${COL[e.colour][2]}`);
     } else if (e.k === "first") {
       A.say(e.victim != null ? `اول ورقه +2: ${nameOf(st, e.victim)} سحب ${e.took}` : e.skipped != null
         ? `اول ورقه امنع: ${nameOf(st, e.skipped)} انمنع` : "اول ورقه اعكس: الموزع يبدأ");
@@ -207,6 +214,8 @@
       A.say(`${who}: اورا! 🔥`); A.sfx("bid"); A.haptic("medium");
     } else if (e.k === "catch") {
       A.say(`${who} مسك ${nameOf(st, e.victim)} ✋ +${e.took}`); A.sfx("failed"); A.haptic("heavy");
+    } else if (e.k === "out" && st.game.phase === "between") {
+      A.say(`${who} خلص الجوله +${e.points} 🎉`); A.sfx("made");
     } else if (e.k === "out") {
       A.say(`${who} اونو! 🎉`);
     }
@@ -218,8 +227,8 @@
     const G = st.game, box = $("hand"); box.innerHTML = "";
     if (!G || !G.hand) return;
     const legal = new Set(G.legal || []);
-    const deal = `${G.players}.${G.dealer}.${G.top}`;
-    const fresh = dealt !== deal && G.seq === 0;
+    const deal = `${A.st.room}.${G.hand_no}`;
+    const fresh = dealt !== deal && G.hand.length >= 7 && G.phase === "play";
     if (fresh) { dealt = deal; if (A.ready) A.sfx("deal"); }
     const n = G.hand.length, w = window.innerWidth <= 380 ? 50 : 58;
     const room = Math.max(160, box.clientWidth - 16);
@@ -259,24 +268,33 @@
       b.onclick = () => {
         $("picker").hidden = true;
         const p = picking; picking = null;
-        if (p) play(p[0], p[1], k);
+        if (p === "first") { A.haptic("medium"); A.send({ t: "pick", colour: k }); }
+        else if (p) play(p[0], p[1], k);
       };
       row.append(b);
     }
     $("picker").hidden = false;
   }
-  $("picker-close").onclick = () => { picking = null; $("picker").hidden = true; };
-  $("picker").onclick = (e) => { if (e.target === $("picker")) { picking = null; $("picker").hidden = true; } };
+  // the first card's colour can't be skipped: the sheet stays until it is picked
+  const closePicker = () => { if (picking === "first") return; picking = null; $("picker").hidden = true; };
+  $("picker-close").onclick = closePicker;
+  $("picker").onclick = (e) => { if (e.target === $("picker")) closePicker(); };
   $("keep").onclick = () => { A.haptic(); A.send({ t: "keep" }); };
   $("call").onclick = () => { A.haptic("heavy"); A.send({ t: "call" }); };
   $("catch").onclick = () => { A.haptic("heavy"); A.send({ t: "catch" }); };
   $("accept").onclick = () => { A.haptic(); A.send({ t: "accept" }); };
+  $("next").onclick = () => { A.haptic("medium"); A.send({ t: "next" }); };
   $("challenge").onclick = () => { A.haptic("heavy"); A.send({ t: "challenge" }); };
 
   // ---------------------------------------------------------------- the table
   function note(st) {
     const G = st.game;
     if (!G || G.phase === "over") return ["", false];
+    if (G.phase === "between") {
+      const L = G.last_round || {};
+      return [`${nameOf(st, L.seat)} خلص الجوله ${G.hand_no} • +${L.points || 0}`, L.seat === st.you];
+    }
+    if (G.need_colour) return G.turn === st.you ? ["اول ورقه «لون»: اختار اللون", true] : [`${nameOf(st, G.turn)} يختار اللون`, false];
     if (G.pending) return G.pending.victim === st.you ? ["لون +4: تاخذ 4 ولا تتحدى؟", true]
       : [`${nameOf(st, G.pending.victim)} يقرر: ياخذ 4 ولا يتحدى`, false];
     if (G.turn !== st.you) return [`دور ${nameOf(st, G.turn)}`, false];
@@ -292,13 +310,15 @@
     center(st);
     hand(st);
     const play = G && G.phase === "play";
+    $("next").hidden = !(G && G.can_next);
+    if (G && G.can_pick && $("picker").hidden && picking === null) { picking = "first"; openPicker(); }
     $("keep").hidden = !(play && G.can_keep);
     $("call").hidden = !(play && G.can_call);
     $("catch").hidden = !(play && G.can_catch);
     $("accept").hidden = $("challenge").hidden = !(play && G.can_answer);
-    if (!play) $("picker").hidden = true;
+    if (!play) { $("picker").hidden = true; picking = null; }
     const n = $("center-note"), [text, mine] = note(st);
-    n.textContent = !G ? (st.you == null ? "اختار كرسي ( 1 و3 فريق، 2 و4 فريق )" : "بانتظار باقي اللاعبين…") : text;
+    n.textContent = !G ? (st.you == null ? "اختار كرسي، كل واحد لحاله" : "بانتظار باقي اللاعبين…") : text;
     n.classList.toggle("mine", mine);
   }
 
