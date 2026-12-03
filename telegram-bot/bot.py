@@ -41,7 +41,7 @@ TOKEN = os.environ["BOT_TOKEN"].strip()
 _RAW_OWNERS = [x.strip() for x in os.getenv("OWNER_IDS", "").split(",") if x.strip()]
 OWNER_IDS = {int(x) for x in _RAW_OWNERS if x.lstrip("-").isdigit()}
 OWNER_USERNAMES = {x.lstrip("@").lower() for x in _RAW_OWNERS if not x.lstrip("-").isdigit()}
-CONCURRENCY = int(os.getenv("CONCURRENCY") or 8)
+CONCURRENCY = int(os.getenv("CONCURRENCY") or 20)
 GROUPS = {ChatType.GROUP, ChatType.SUPERGROUP}
 DELETED_NAMES = {"deleted account", "حساب محذوف"}
 SCAN_TTL = 120                       # ثواني: ما يعيد الجلب إذا جلب قبل دقيقتين
@@ -307,21 +307,29 @@ async def run_clean(cid: int, n: int, msg: Message | None, end_group: int | None
         if not n:
             job.total = max(live - len(exclude), 1)
         for rnd in range(MAX_ROUNDS):
-            job.phase = "fetch"
-            await fetch_members(cid, job, live, force=rnd > 0)
             if job.stopped:
                 break
             remaining = (n - job.done - job.skipped) if n else 10 ** 9
             if remaining <= 0:
                 break
+            # ننظّف على طول من القائمة الجاهزة (الـ prescan). نجلب بس إذا القائمة فاضية.
             targets = db.pick_targets(cid, st["target"], min(remaining, 10 ** 6), exclude=exclude)
             if not targets:
-                break
+                if not scanner.available():
+                    break
+                job.phase = "fetch"
+                await fetch_members(cid, job, live, force=True)
+                if job.stopped:
+                    break
+                targets = db.pick_targets(cid, st["target"], min(remaining, 10 ** 6), exclude=exclude)
+                if not targets:
+                    break
             if not n:
                 job.total = max(job.total, job.processed + len(targets))
             before = job.processed
+            job.phase = "clean"
             await cleaner.run(bot, job, targets, CONCURRENCY)
-            if job.stopped or not scanner.available() or job.processed == before:
+            if job.stopped or job.processed == before:
                 break
         if n:
             job.total = max(min(job.total, job.processed), 1)
@@ -734,6 +742,14 @@ async def main():
         log.warning("وبعدها اطرد البوت من القروب وضيفه من جديد.")
         log.warning("(أمر /clean يشتغل على كل حال)")
         log.warning("=" * 60)
+    # نجهّز أعضاء كل القروبات اللي يعرفها البوت بالخلفية، بدون ما أحد يطلب
+    async def prescan_all():
+        await asyncio.sleep(2)
+        for g in db.chats():
+            await prescan(g["chat_id"])
+            await asyncio.sleep(1)
+    if scanner.available():
+        asyncio.create_task(prescan_all())
     await dp.start_polling(bot, allowed_updates=[
         "message", "callback_query", "my_chat_member", "chat_member",
     ])

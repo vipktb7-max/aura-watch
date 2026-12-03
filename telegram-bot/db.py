@@ -1,10 +1,15 @@
 """تخزين بسيط بـ SQLite: القروبات + الأعضاء اللي البوت شافهم."""
+import os
 import sqlite3
 import threading
 import time
 from pathlib import Path
 
-DB_PATH = Path(__file__).with_name("data.db")
+# نخزّن البيانات بمجلد ثابت بالجهاز (مو جنب الكود) عشان الكلمات والقروبات
+# والإعدادات ما تنمسح لما تحدّث البوت أو تفك الضغط بمجلد جديد.
+DATA_DIR = Path(os.getenv("AURA_DATA_DIR") or (Path.home() / ".aura_watch"))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+DB_PATH = DATA_DIR / "data.db"
 _lock = threading.Lock()
 _conn = sqlite3.connect(DB_PATH, check_same_thread=False)
 _conn.row_factory = sqlite3.Row

@@ -12,7 +12,10 @@ import db
 
 API_ID = int(os.getenv("API_ID") or 0)
 API_HASH = os.getenv("API_HASH") or ""
-SESSION = str(Path(__file__).with_name("scanner"))
+# نفس المجلد الثابت حق db عشان جلسة Telethon ما تنعاد كل تحديث
+DATA_DIR = Path(os.getenv("AURA_DATA_DIR") or (Path.home() / ".aura_watch"))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+SESSION = str(DATA_DIR / "scanner")
 
 SEARCH_CHARS = (
     list("abcdefghijklmnopqrstuvwxyz0123456789")
