@@ -130,12 +130,14 @@
     } else if (e.k === "object") {
       A.say(`${who}: اعتراض ✋`);
     } else if (e.k === "out") {
-      A.say(e.why === "time" ? `${who} خلص وقته ⏰ طلع` : `${who} انرفضت «${e.word}» ✋ طلع`);
+      const me = e.seat === st.you;
+      A.say(e.why === "time" ? (me ? "خلص وقتك ⏰ طلعت" : `${who} خلص وقته ⏰ طلع`)
+        : (me ? `انرفضت «${e.word}» ✋ طلعت` : `${who}: انرفضت «${e.word}» ✋ طلع`));
       A.sfx("failed"); A.haptic("heavy");
     } else if (e.k === "reset") {
       A.say("خلصت الحروف! ترجع كلها 🔄");
     } else if (e.k === "round_won") {
-      A.say(`${who} فاز بالجوله 🎉`); A.sfx("made");
+      A.say(e.seat === st.you ? "فزت بالجوله 🎉" : `${who} فاز بالجوله 🎉`); A.sfx("made");
     } else if (e.k === "round") {
       if (e.round > 1) A.say(`الجوله ${e.round} • ${e.topic}`);
       A.sfx("deal");
@@ -209,7 +211,8 @@
     if (G.phase === "over") return ["", false];
     if (G.phase === "between") {
       const L = G.last_round || {};
-      return [`${nameOf(st, L.seat)} فاز بالجوله ${G.round_no} • الجايه تبدأ…`, L.seat === st.you];
+      return [L.seat === st.you ? `فزت بالجوله ${G.round_no} • الجايه تبدأ…`
+        : `${nameOf(st, L.seat)} فاز بالجوله ${G.round_no} • الجايه تبدأ…`, L.seat === st.you];
     }
     if (G.phase === "vote") return [G.pending.seat === st.you ? "ينتظرون حكمهم" : "تمام ولا اعتراض؟", G.can_vote];
     if (G.can_word) return [norm($("word").value) ? "اضغط هنا ✋" : "دورك! اكتب واضغط هنا", true];

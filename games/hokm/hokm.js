@@ -59,7 +59,7 @@
     for (; heard < bids.length; heard++) {
       const [seat, n] = bids[heard];
       A.sfx(n ? "bid" : "pass");
-      A.say(`${nameOf(st, seat)} ${n === 5 ? "ملزوم" : n ? `سار ${bidLabel(n)}` : "طاف"}`);
+      A.say(`${nameOf(st, seat)} ${n === 5 ? "ملزوم" : n ? `${A.v(seat, "سار", "سرت")} ${bidLabel(n)}` : A.v(seat, "طاف", "طفت")}`);
     }
   }
 
@@ -83,7 +83,7 @@
     const buyer = nameOf(st, G.buyer);
     const ov = el("div", "reveal"), card = el("div", "rv-card");
     card.innerHTML = `<div class="rv-label">الحكم</div>${suitSvg(G.trump, "rv-suit")}<div class="rv-name">${C.SUITS[G.trump][1]}</div>`;
-    card.append(el("div", "rv-by", `${buyer} • ${G.contract === 5 ? "ملزوم" : `سار ${bidLabel(G.contract)}`}`));
+    card.append(el("div", "rv-by", `${buyer} • ${G.contract === 5 ? "ملزوم" : `${A.v(G.buyer, "سار", "سرت")} ${bidLabel(G.contract)}`}`));
     ov.append(card); $("app").append(ov);
     A.sfx("reveal"); A.haptic("heavy");
     setTimeout(() => {                                                // it flies into the corner badge
@@ -145,7 +145,7 @@
     const team = A.teamName(L.team);
     let text;
     if (L.why === "burn") { text = `انحرق الجوكر 🔥\n${team} +${L.points}`; A.sfx("burn"); }
-    else if (L.game) text = `${L.why === "made" ? "لارنس ناجح" : "انكسر اللارنس"}\n${team} فاز باللعبه`;
+    else if (L.game) text = `${L.why === "made" ? "لارنس ناجح" : "انكسر اللارنس"}\n${A.teamDid(L.team, "فزنا باللعبه", "فازوا باللعبه", "فاز باللعبه")}`;
     else { text = `${L.why === "made" ? "تم الطلب ✅" : "انكسر الطلب ❌"}\n${team} +${L.points}`; A.sfx(L.why === "made" ? "made" : "failed"); }
     A.toast(text, 3200);
   }

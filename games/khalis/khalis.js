@@ -185,26 +185,27 @@
       if (e.seat !== st.you) fly(e.card, A.seatAnchor(e.seat), $("pile"));
       if (pileStack[pileStack.length - 1] !== e.card) pileStack.push(e.card);
       A.sfx("card");
-      if (e.card[0] === "W") A.say(`${who} اختار ${COL[e.colour][2]}`);
-      if (e.pending) A.say(`${nameOf(st, e.victim)}: تاخذ 4 ولا تتحدى؟`);
-      if (e.victim != null) { A.say(`${nameOf(st, e.victim)} سحب ${e.took} 😬`); A.sfx("failed"); }
-      else if (e.skipped != null) A.say(`${nameOf(st, e.skipped)} انمنع ⊘`);
+      if (e.card[0] === "W") A.say(`${who} ${A.v(e.seat, "اختار", "اخترت")} ${COL[e.colour][2]}`);
+      if (e.pending) A.say(e.victim === st.you ? "تاخذ 4 ولا تتحدى؟" : `${nameOf(st, e.victim)} ياخذ 4 ولا يتحدى؟`);
+      if (e.victim != null) { A.say(`${nameOf(st, e.victim)} ${A.v(e.victim, "سحب", "سحبت")} ${e.took} 😬`); A.sfx("failed"); }
+      else if (e.skipped != null) A.say(`${nameOf(st, e.skipped)} ${A.v(e.skipped, "انمنع", "انمنعت")} ⊘`);
       else if (e.card.slice(1) === "r") A.say("انعكس الدور ⇄");
     } else if (e.k === "last") {
       if (e.seat !== st.you) fly(e.card, A.seatAnchor(e.seat), $("pile"));
-      A.sfx("card"); A.say(`${nameOf(st, e.victim)} سحب ${e.took} 😬`);
+      A.sfx("card"); A.say(`${nameOf(st, e.victim)} ${A.v(e.victim, "سحب", "سحبت")} ${e.took} 😬`);
     } else if (e.k === "deal") {
       pileStack = [e.card]; pileHand = e.hand; A.sfx("deal");
-      if (e.hand > 1) A.say(`الجوله ${e.hand} • يوزع ${nameOf(st, e.dealer)}`);
+      if (e.hand > 1) A.say(`الجوله ${e.hand} • ${e.dealer === st.you ? "انت توزع" : `يوزع ${nameOf(st, e.dealer)}`}`);
     } else if (e.k === "pick") {
-      A.say(`${who} اختار ${COL[e.colour][2]}`);
+      A.say(`${who} ${A.v(e.seat, "اختار", "اخترت")} ${COL[e.colour][2]}`);
     } else if (e.k === "first") {
-      A.say(e.victim != null ? `اول ورقه +2: ${nameOf(st, e.victim)} سحب ${e.took}` : e.skipped != null
-        ? `اول ورقه امنع: ${nameOf(st, e.skipped)} انمنع` : "اول ورقه اعكس: الموزع يبدأ");
+      A.say(e.victim != null ? `اول ورقه +2: ${nameOf(st, e.victim)} ${A.v(e.victim, "سحب", "سحبت")} ${e.took}` : e.skipped != null
+        ? `اول ورقه امنع: ${nameOf(st, e.skipped)} ${A.v(e.skipped, "انمنع", "انمنعت")}` : "اول ورقه اعكس: الموزع يبدأ");
     } else if (e.k === "accept") {
-      A.say(`${who} اخذ ${e.took} 😬`); A.sfx("failed");
+      A.say(`${who} ${A.v(e.seat, "اخذ", "اخذت")} ${e.took} 😬`); A.sfx("failed");
     } else if (e.k === "challenge") {
-      A.say(e.won ? `${who} تحدى وفاز 💪 ${nameOf(st, e.by)} اخذ ${e.took}` : `${who} تحدى وخسر، اخذ ${e.took} 😬`);
+      A.say(e.won ? `${who} ${A.v(e.seat, "تحدى وفاز", "تحديت وفزت")} 💪 ${nameOf(st, e.by)} ${A.v(e.by, "اخذ", "اخذت")} ${e.took}`
+        : `${who} ${A.v(e.seat, "تحدى وخسر، اخذ", "تحديت وخسرت، اخذت")} ${e.took} 😬`);
       A.sfx(e.won ? "made" : "failed"); A.haptic("heavy");
     } else if (e.k === "draw") {
       if (e.n) { fly("back", $("deck"), A.seatAnchor(e.seat)); A.sfx("deal"); }
@@ -213,11 +214,11 @@
     } else if (e.k === "call") {
       A.say(`${who}: اورا! 🔥`); A.sfx("bid"); A.haptic("medium");
     } else if (e.k === "catch") {
-      A.say(`${who} مسك ${nameOf(st, e.victim)} ✋ +${e.took}`); A.sfx("failed"); A.haptic("heavy");
+      A.say(`${e.victim === st.you ? `${who} مسكك` : `${who} ${A.v(e.seat, "مسك", "مسكت")} ${nameOf(st, e.victim)}`} ✋ +${e.took}`); A.sfx("failed"); A.haptic("heavy");
     } else if (e.k === "out" && st.game.phase === "between") {
-      A.say(`${who} خلص الجوله +${e.points} 🎉`); A.sfx("made");
+      A.say(`${who} ${A.v(e.seat, "خلص", "خلصت")} الجوله +${e.points} 🎉`); A.sfx("made");
     } else if (e.k === "out") {
-      A.say(`${who} اونو! 🎉`);
+      A.say(e.seat === st.you ? "فزت! 🎉" : `${who} اونو! 🎉`);
     }
   }
 
@@ -292,7 +293,7 @@
     if (!G || G.phase === "over") return ["", false];
     if (G.phase === "between") {
       const L = G.last_round || {};
-      return [`${nameOf(st, L.seat)} خلص الجوله ${G.hand_no} • +${L.points || 0}`, L.seat === st.you];
+      return [`${nameOf(st, L.seat)} ${A.v(L.seat, "خلص", "خلصت")} الجوله ${G.hand_no} • +${L.points || 0}`, L.seat === st.you];
     }
     if (G.need_colour) return G.turn === st.you ? ["اول ورقه «لون»: اختار اللون", true] : [`${nameOf(st, G.turn)} يختار اللون`, false];
     if (G.pending) return G.pending.victim === st.you ? ["لون +4: تاخذ 4 ولا تتحدى؟", true]

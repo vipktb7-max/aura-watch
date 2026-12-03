@@ -38,6 +38,10 @@
   const you = () => (A.st && A.st.you != null ? A.st.you : 0);
   const myTeam = () => (A.st && A.st.you != null ? A.st.you % 2 : -1);
   const teamName = (t) => (myTeam() < 0 ? (t === 0 ? "فريق ١" : "فريق ٢") : (t === myTeam() ? "لنا" : "لهم"));
+  // the verb agrees with who did it: v(seat, "فاز", "فزت") («انت فاز» is wrong Arabic)
+  const v = (seat, he, you) => (A.st && seat === A.st.you ? you : he);
+  // a team did it: «فزنا» / «فازوا», or «فريق ١ فاز» for someone watching
+  const teamDid = (t, us, them, one) => (myTeam() < 0 ? `${teamName(t)} ${one}` : t === myTeam() ? us : them);
   function avatar(p, cls) {
     const a = el("div", cls || "avatar", p.photo ? "" : ((p.name || "?").trim().charAt(0) || "?"));
     if (p.photo) a.style.backgroundImage = `url("${String(p.photo).replace(/["\\\s]/g, "")}")`;
@@ -390,7 +394,7 @@
     for (const k in c.per_game) per.append(el("span", null, `${NAMES[k] || k} ${c.per_game[k].w}/${c.per_game[k].g}`));
     const close = el("button", "ghost wide", "تم"); close.onclick = () => { sheet.hidden = true; };
     box.append(el("div", "sheet-title", "حسابي بالالعاب"), head, bar, stats, el("div", "sub", "الاوسمه"), badges,
-               el("div", "sub", "فوز من لعب بكل لعبه"), per, close);
+               el("div", "sub", "فوزك بكل لعبه ( فوز / لعب )"), per, close);
     sheet.append(box); sheet.hidden = false;
   }
   let rewarded = "";
@@ -474,7 +478,7 @@
     return ov;
   }
 
-  Object.assign(A, { $, el, send, haptic, toast, notice, you, myTeam, teamName, avatar, ring, start, sfx, say, reveal,
+  Object.assign(A, { $, el, send, haptic, toast, notice, you, myTeam, teamName, v, teamDid, avatar, ring, start, sfx, say, reveal,
                      rerender: () => A.st && render() });
   window.Aura = A;
 })();

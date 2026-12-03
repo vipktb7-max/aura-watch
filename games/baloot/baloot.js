@@ -35,7 +35,7 @@
     if (key && key !== shownMode) {
       shownMode = key;
       if (!A.ready) return;
-      const by = `${nameOf(st, G.buyer)} • اشترى`;
+      const by = `${nameOf(st, G.buyer)} • ${A.v(G.buyer, "اشترى", "اشتريت")}`;
       if (G.mode === "sun") { A.reveal("الشرا", `<div class="rv-text">صن</div>`, by); }
       else { A.reveal("حكم", suitSvg(G.trump) + `<div class="rv-name">${C.SUITS[G.trump][1]}</div>`, by); }
     }
@@ -109,10 +109,9 @@
   function result(L) {
     if (L.why === "pass") return A.toast("الكل قال بس • توزيع يديد", 2400);
     A.sfx(L.why === "failed" ? "failed" : "made");
-    const team = A.teamName(L.team);
     const p = L.points || [0, 0];
     const head = L.why === "kaboot" ? "كبوت! 🔥" : L.why === "made" ? "المشتري جابها ✅" : "خسران ❌";
-    A.toast(`${head}\n${A.teamName(0)} +${p[0]} • ${A.teamName(1)} +${p[1]}\n${team} اخذ الجوله`, 3400);
+    A.toast(`${head}\n${A.teamName(0)} +${p[0]} • ${A.teamName(1)} +${p[1]}\n${A.teamDid(L.team, "اخذنا الجوله", "اخذوا الجوله", "اخذ الجوله")}`, 3400);
   }
 
   A.start({ render, result, phrases: PHRASES });

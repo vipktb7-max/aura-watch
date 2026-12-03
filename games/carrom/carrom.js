@@ -225,7 +225,7 @@
     if (mine && !render._mine) { A.sfx("turn"); A.haptic("light"); }
     render._mine = mine;
     $("aim").hidden = !mine;
-    const q = G.queen === "pending" ? " • سجّل بعد الملكه!" : "";
+    const q = G.queen === "pending" ? (mine ? " • سجّل بعد الملكه!" : " • لازم يسجل بعد الملكه") : "";
     if (!aim) $("contract").textContent = `${mine ? "دورك" : "الدور"} • على اللوح ${G.on_board}${q}`;
     drawAim();
     if (G.last && G.last.note && G.last.note.length && G.anim && G.anim.id !== render._noted) {
