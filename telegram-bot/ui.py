@@ -122,16 +122,33 @@ ASK_WORD = "<b>➕ إضافة كلمة</b>\n\nأرسل الكلمة اللي ت�
 
 
 # ================= الإعدادات =================
-def settings(st):
+def settings(st, end_msg=""):
+    shown = (escape(end_msg[:40]) + "…") if len(end_msg) > 40 else escape(end_msg)
     text = (f"<b>⚙️ الإعدادات</b>\n{LINE}\n"
             f"🔢 العدد لما تكتب الكلمة بدون رقم: <b>{count_label(st['count'])}</b>\n"
             f"🎯 الهدف: <b>{TARGETS[st['target']]}</b>\n"
-            f"⚙️ الوضع: <b>{MODES[st['mode']]}</b>")
+            f"⚙️ الوضع: <b>{MODES[st['mode']]}</b>\n"
+            f"📝 رسالة النهاية: <b>{shown or '— (ما يكتب شي)'}</b>")
     return text, kb(
         [b("🔢 العدد", "sc")],
         [b("🎯 الهدف", "st"), b("⚙️ الوضع", "sm")],
+        [b("📝 رسالة النهاية", "se")],
         [b("⬅️ رجوع", "home")],
     )
+
+
+def end_message_screen(end_msg=""):
+    cur = escape(end_msg) if end_msg else "<i>فاضية — البوت ما يكتب شي بالقروب لما يخلص.</i>"
+    text = (f"<b>📝 رسالة النهاية</b>\n{LINE}\n"
+            "هذي الرسالة البوت يكتبها بالقروب أول ما يخلص التنظيف.\n"
+            "إذا خليتها فاضية، ما يكتب ولا شي (تخفّي كامل).\n\n"
+            f"الحالية:\n{cur}\n\n"
+            "أرسل لي النص اللي تبيه، أو اضغط 🗑 عشان تفضّيها.")
+    rows = [[b("🗑 تفضية", "se_clear")], [b("⬅️ رجوع", "settings")]]
+    return text, kb(*rows)
+
+
+ASK_END = "✍️ أرسل نص رسالة النهاية:"
 
 
 def pick_target(current):

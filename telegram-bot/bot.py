@@ -19,7 +19,9 @@ from aiogram import Bot, Dispatcher, F  # noqa: E402
 from aiogram.client.default import DefaultBotProperties  # noqa: E402
 from aiogram.client.session.aiohttp import AiohttpSession  # noqa: E402
 from aiogram.enums import ChatMemberStatus, ChatType, ParseMode  # noqa: E402
-from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter  # noqa: E402
+from aiogram.exceptions import (  # noqa: E402
+    TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter,
+)
 from aiogram.filters import Command, CommandObject, CommandStart  # noqa: E402
 from aiogram.types import (  # noqa: E402
     BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats,
@@ -118,11 +120,7 @@ async def on_bot_status(ev: ChatMemberUpdated):
         db.remove_chat(ev.chat.id)
         return
     db.add_chat(ev.chat.id, ev.chat.title or str(ev.chat.id))
-    if st == ChatMemberStatus.ADMINISTRATOR and ev.old_chat_member.status != ChatMemberStatus.ADMINISTRATOR:
-        await bot.send_message(ev.chat.id, "<b>✅ جاهز!</b>\nاكتب كلمة التنظيف أو /clean ويبدأ على طول 🧹")
-    elif st == ChatMemberStatus.MEMBER:
-        await bot.send_message(
-            ev.chat.id, "⚠️ ارفعني <b>مشرف</b> مع صلاحية <b>حظر المستخدمين</b> عشان أقدر أنظف.")
+    # متخفّي: ما نرسل ولا رسالة لما نُضاف أو نترفّع مشرف
 
 
 @dp.chat_member()
@@ -169,9 +167,25 @@ async def group_clean_cmd(m: Message, command: CommandObject):
     await trigger_group_clean(m, parse_count(command.args))
 
 
+SERVICE_TYPES = {
+    "new_chat_members", "left_chat_member", "new_chat_title", "new_chat_photo",
+    "delete_chat_photo", "pinned_message", "group_chat_created",
+    "supergroup_chat_created", "channel_chat_created", "message_auto_delete_timer_changed",
+    "video_chat_scheduled", "video_chat_started", "video_chat_ended",
+    "video_chat_participants_invited", "boost_added",
+}
+
+
 @dp.message(F.chat.type.in_(GROUPS))
 async def on_group_message(m: Message):
     track(m)
+    # متخفّي: نحذف رسائل أحداث تيليجرام (انضم فلان / غادر فلان ...) عشان القروب يظل نظيف
+    if m.content_type in SERVICE_TYPES:
+        try:
+            await m.delete()
+        except TelegramBadRequest:
+            pass
+        return
     text = (m.text or "").strip()
     if not text or not can_use(m.from_user):
         return
@@ -198,8 +212,14 @@ async def trigger_group_clean(m: Message, n: int | None):
         await m.delete()
     except TelegramBadRequest:
         pass
-    status = await bot.send_message(cid, "⚡ <b>بدأنا...</b>")
-    asyncio.create_task(run_clean(cid, n, status, private=False))
+    # متخفّي: نحاول نوري التقدّم بخاص اللي شغّل التنظيف، مو بالقروب
+    status = None
+    if m.from_user:
+        try:
+            status = await bot.send_message(m.from_user.id, "⚡ <b>بدأنا...</b>")
+        except TelegramForbiddenError:
+            status = None
+    asyncio.create_task(run_clean(cid, n, status, end_group=cid))
 
 
 # ================= التنظيف (قلب البوت) =================
@@ -220,8 +240,9 @@ async def fetch_members(cid: int, job: cleaner.Job, live: int, force: bool):
     LAST_SCAN[cid] = time.time()
 
 
-async def run_clean(cid: int, n: int, msg: Message, private: bool):
-    """n = 0 يعني الكل. يشتغل على دفعات: يجلب → ينظف → يجلب الباقي → ..."""
+async def run_clean(cid: int, n: int, msg: Message | None, end_group: int | None = None):
+    """n = 0 يعني الكل. end_group مضبوط = شغّال من قروب (متخفّي).
+    يشتغل على دفعات: يجلب → ينظف → يجلب الباقي → ..."""
     st = db.gsettings()
     try:
         live = await bot.get_chat_member_count(cid)
@@ -233,9 +254,10 @@ async def run_clean(cid: int, n: int, msg: Message, private: bool):
 
     async def updater():
         tick = 0
-        interval = 1.2 if private else 3.0     # القروبات لها حد تعديلات أقل
+        interval = 1.2 if msg and msg.chat.type == ChatType.PRIVATE else 3.0
         while not job.finished:
-            await safe_edit(msg, *ui.progress(job, tick, title))
+            if msg:
+                await safe_edit(msg, *ui.progress(job, tick, title))
             tick += 1
             await asyncio.sleep(interval)
 
@@ -273,16 +295,37 @@ async def run_clean(cid: int, n: int, msg: Message, private: bool):
         cleaner.JOBS.pop(cid, None)
         await asyncio.gather(up, return_exceptions=True)
 
-    text, markup = ui.summary(job, title, private)
-    if private:
+    if end_group is not None:
+        # شغّال من قروب: متخفّي. نشيل رسالة التقدّم، ونكتب بالقروب رسالة المالك إن وُجدت
+        if msg:
+            try:
+                await msg.delete()
+            except TelegramBadRequest:
+                pass
+            # ملخّص صغير بخاص اللي شغّله، مو بالقروب
+            text, markup = ui.summary(job, title, private=True)
+            try:
+                await bot.send_message(msg.chat.id, text, reply_markup=markup,
+                                       message_effect_id=ui.FX_POOP if job.done == 0 else ui.FX_PARTY)
+            except TelegramBadRequest:
+                pass
+        end_msg = db.get_kv("end_msg")
+        if end_msg:
+            try:
+                await bot.send_message(end_group, end_msg)
+            except TelegramBadRequest:
+                pass
+        return
+
+    # شغّال من لوحة الخاص
+    text, markup = ui.summary(job, title, private=True)
+    if msg:
         try:
             await msg.delete()
         except TelegramBadRequest:
             pass
         await bot.send_message(msg.chat.id, text, reply_markup=markup,
                                message_effect_id=ui.FX_POOP if job.done == 0 else ui.FX_PARTY)
-    else:
-        await safe_edit(msg, text, markup)
 
 
 # ================= الخاص =================
@@ -398,7 +441,18 @@ async def private_input(m: Message):
             return
         db.set_kv("count", n)
         STATE.pop(u.id, None)
-        text, markup = ui.settings(db.gsettings())
+        text, markup = ui.settings(db.gsettings(), db.get_kv("end_msg", ""))
+        await m.answer(text, reply_markup=markup)
+
+    elif kind == "set_end" and is_owner(u):
+        txt = (m.html_text or m.text or "").strip()
+        if not txt:
+            await m.answer("❌ أرسل نص.")
+            return
+        db.set_kv("end_msg", txt[:3000])
+        STATE.pop(u.id, None)
+        await m.answer("✅ انحفظت رسالة النهاية.", message_effect_id=ui.FX_LIKE)
+        text, markup = ui.settings(db.gsettings(), db.get_kv("end_msg", ""))
         await m.answer(text, reply_markup=markup)
 
     elif kind == "custom":
@@ -419,11 +473,11 @@ async def start_private_clean(user_chat: int, cid: int, n: int):
         await bot.send_message(user_chat, "⚠️ البوت مو مشرف بهذا القروب أو ما عنده صلاحية الحظر.")
         return
     msg = await bot.send_message(user_chat, "🚀 <b>انطلقنا!</b>", message_effect_id=ui.FX_FIRE)
-    await run_clean(cid, n, msg, private=True)
+    await run_clean(cid, n, msg)
 
 
 # ================= الأزرار =================
-KEEP_STATE = {"ua", "wa", "scu", "cu"}
+KEEP_STATE = {"ua", "wa", "scu", "cu", "se"}
 
 
 @dp.callback_query()
@@ -483,7 +537,7 @@ async def on_button(c: CallbackQuery):
 
     # ---- الإعدادات (للمالك) ----
     elif act == "settings" and owner:
-        await safe_edit(msg, *ui.settings(db.gsettings()))
+        await safe_edit(msg, *ui.settings(db.gsettings(), db.get_kv("end_msg", "")))
     elif act == "sc" and owner:
         await safe_edit(msg, *ui.pick_default_count(db.gsettings()["count"]))
     elif act == "scu" and owner:
@@ -493,12 +547,22 @@ async def on_button(c: CallbackQuery):
         await safe_edit(msg, *ui.pick_target(db.gsettings()["target"]))
     elif act == "sm" and owner:
         await safe_edit(msg, *ui.pick_mode(db.gsettings()["mode"]))
+    elif act == "se" and owner:
+        STATE[u.id] = ("set_end",)
+        await safe_edit(msg, *ui.end_message_screen(db.get_kv("end_msg", "")))
+        await msg.answer(ui.ASK_END)
+    elif act == "se_clear" and owner:
+        db.set_kv("end_msg", "")
+        STATE.pop(u.id, None)
+        await safe_edit(msg, *ui.settings(db.gsettings(), ""))
+        await c.answer("🗑 تفضّت")
+        return
     elif act == "set" and owner and len(parts) == 3:
         key, val = parts[1], parts[2]
         if (key == "target" and val in ui.TARGETS) or (key == "mode" and val in ui.MODES) \
                 or (key == "count" and val.isdigit()):
             db.set_kv(key, val)
-        await safe_edit(msg, *ui.settings(db.gsettings()))
+        await safe_edit(msg, *ui.settings(db.gsettings(), db.get_kv("end_msg", "")))
         await c.answer("✅ انحفظ")
         return
 
