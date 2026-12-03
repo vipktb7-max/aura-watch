@@ -15,7 +15,7 @@
       var tg = window.Telegram && window.Telegram.WebApp;
       var start = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
       var room = start.indexOf("g-") === 0 ? start.slice(2) : (new URLSearchParams(location.search).get("room") || "");
-      var dirs = { h: "hokm", b: "baloot", j: "jackaroo", c: "carrom", k: "khalis", f: "huroof" };
+      var dirs = { h: "hokm", b: "baloot", j: "jackaroo", c: "carrom", k: "khalis", f: "huroof", r: "rasm" };
       var dir = dirs[room.charAt(0)];
       if (dir) location.replace(dir + "/" + location.search + location.hash);
       else document.getElementById("msg").textContent = "افتح اللعبه من زر «العب» في القروب";

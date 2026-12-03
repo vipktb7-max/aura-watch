@@ -103,7 +103,8 @@
       const left = Math.max(0, Math.ceil(st.deadline - (Date.now() + A.offset) / 1000));
       c.textContent = st.game.phase === "between" ? "" : String(left);
       c.classList.toggle("low", st.game.phase === "word" && left <= 3);
-      if (st.game.phase === "word" && st.game.can_word && left <= 3 && left > 0 && left !== tickClock.last) A.sfx("pass");
+      // a countdown clock for everyone while someone types: «طق» each second, a little firmer in the last three
+      if (st.game.phase === "word" && left > 0 && tickClock.last !== undefined && left !== tickClock.last) A.sfx(left <= 3 ? "tock" : "tick");
       tickClock.last = left;
     } else { c.textContent = ""; }
     setTimeout(tickClock, 200);

@@ -80,13 +80,32 @@
     return ac;
   }
   document.addEventListener("pointerdown", () => audio(), { once: true });       // phones start audio on a touch
+  // every sound goes through one quiet, warm output: lower volume and the sharp highs cut, so nothing is harsh
+  let bus = null;
+  function out() {
+    if (!bus) {
+      const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3200; lp.Q.value = 0.5;
+      const g = ac.createGain(); g.gain.value = 0.6;
+      lp.connect(g).connect(ac.destination); bus = lp;
+    }
+    return bus;
+  }
   function tone(f, t0, dur, type, vol, f2) {
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = type || "sine"; o.frequency.setValueAtTime(f, t0);
     if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + dur + 0.03);
+    o.connect(g).connect(out()); o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  // a plucked note: a quick start and a long soft fade (oud, kalimba, wood, glass all start from this)
+  function pluck(f, t0, dur, vol, type, over, overVol) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(f, t0);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(out()); o.start(t0); o.stop(t0 + dur + 0.03);
+    if (over) pluck(f * over, t0, dur * 0.35, vol * (overVol || 0.25), "sine");
   }
   function noise(t0, dur, vol, freq, q, f2) {
     const n = Math.floor(ac.sampleRate * dur), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
@@ -95,8 +114,68 @@
     const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.setValueAtTime(freq, t0); f.Q.value = q || 1;
     if (f2) f.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
     const g = ac.createGain(); g.gain.value = vol;
-    src.connect(f).connect(g).connect(ac.destination); src.start(t0);
+    src.connect(f).connect(g).connect(out()); src.start(t0);
   }
+  // each game sounds like itself, all of them soft: the base set below fills what a game doesn't change
+  const oud = (f, t, v) => pluck(f, t, 0.5, v || 0.09, "triangle", 2, 0.3);
+  const kal = (f, t, v) => pluck(f, t, 0.7, v || 0.08, "sine", 4.02, 0.18);            // kalimba / glass
+  const wood = (f, t, v) => { pluck(f, t, 0.09, v || 0.12, "sine", 2.4, 0.4); noise(t, 0.02, 0.08, f * 3, 2); };
+  const pop = (f, t, v, up) => tone(f, t, 0.09, "sine", v || 0.08, f * (up || 1.6));
+  const felt = (t, v) => noise(t, 0.1, v || 0.3, 1500, 0.5);
+  const arp = (fn, notes, t, gap, v) => notes.forEach((f, i) => fn(f, t + i * gap, v));
+  const THEMES = {
+    hokm: {                                                  // cards on a majlis carpet: felt and soft bells
+      card: (t) => felt(t), deal: (t) => { for (let i = 0; i < 5; i++) felt(t + i * 0.07, 0.18); },
+      trick: (t) => noise(t, 0.22, 0.22, 1100, 0.4, 600),
+      turn: (t) => { kal(587, t, 0.06); kal(880, t + 0.09, 0.05); },
+      bid: (t) => wood(392, t), pass: (t) => wood(294, t, 0.08), chat: (t) => kal(988, t, 0.04),
+      made: (t) => arp(kal, [523, 659, 784], t, 0.1, 0.07), failed: (t) => arp(kal, [440, 349], t, 0.16, 0.06),
+      reveal: (t) => arp(kal, [392, 494, 587, 784], t, 0.11, 0.06),
+    },
+    baloot: {                                                // the oud
+      card: (t) => felt(t, 0.26), deal: (t) => { for (let i = 0; i < 5; i++) felt(t + i * 0.07, 0.16); },
+      trick: (t) => { oud(330, t, 0.06); oud(440, t + 0.08, 0.05); },
+      turn: (t) => { oud(440, t, 0.07); oud(660, t + 0.1, 0.05); },
+      bid: (t) => oud(494, t), pass: (t) => oud(370, t, 0.06), chat: (t) => oud(740, t, 0.04),
+      made: (t) => arp(oud, [440, 554, 659], t, 0.12, 0.07), failed: (t) => arp(oud, [392, 330, 294], t, 0.15, 0.06),
+    },
+    jackaroo: {                                              // wooden board and marbles
+      card: (t) => { wood(700, t, 0.1); wood(1050, t + 0.05, 0.05); },
+      turn: (t) => { wood(520, t, 0.09); wood(780, t + 0.1, 0.07); },
+      burn: (t) => { wood(160, t, 0.16); noise(t, 0.25, 0.15, 400, 0.6, 150); },
+      pass: (t) => wood(330, t, 0.08), chat: (t) => wood(900, t, 0.05),
+      made: (t) => arp(wood, [523, 659, 784], t, 0.09, 0.09), failed: (t) => arp(wood, [392, 294], t, 0.14, 0.09),
+    },
+    carrom: {                                                // the real board: soft clacks and a low thud
+      strike: (t) => { noise(t, 0.05, 0.45, 800, 1.2); pluck(300, t, 0.08, 0.08, "triangle"); },
+      pocket: (t) => { pluck(150, t, 0.25, 0.14, "sine"); noise(t, 0.1, 0.18, 500, 0.8); },
+      turn: (t) => wood(440, t, 0.09), chat: (t) => wood(660, t, 0.06),
+      made: (t) => arp(wood, [440, 554, 659], t, 0.1, 0.09), failed: (t) => wood(220, t, 0.12),
+    },
+    khalis: {                                                // light and bubbly
+      card: (t) => pop(420, t), deal: (t) => { for (let i = 0; i < 5; i++) pop(500 + i * 40, t + i * 0.06, 0.04); },
+      turn: (t) => { pop(600, t, 0.06); pop(800, t + 0.09, 0.05); },
+      bid: (t) => arp((f, tt, v) => pop(f, tt, v), [520, 660, 820], t, 0.07, 0.06),
+      pass: (t) => pop(480, t, 0.06, 0.6), failed: (t) => { pop(440, t, 0.07, 0.6); pop(330, t + 0.12, 0.07, 0.6); },
+      made: (t) => arp((f, tt, v) => pop(f, tt, v), [520, 660, 820, 1040], t, 0.08, 0.06), chat: (t) => pop(900, t, 0.04),
+    },
+    huroof: {                                                // glass and kalimba, and a quiet clock
+      card: (t) => kal(784, t), bid: (t) => kal(659, t, 0.06), turn: (t) => { kal(523, t, 0.06); kal(784, t + 0.1, 0.05); },
+      deal: (t) => arp(kal, [659, 784, 988], t, 0.07, 0.04), chat: (t) => kal(1046, t, 0.04),
+      made: (t) => arp(kal, [523, 659, 784, 1046], t, 0.1, 0.07), failed: (t) => arp(kal, [392, 330], t, 0.16, 0.07),
+      tick: (t) => { noise(t, 0.025, 0.22, 2600, 3); pluck(1300, t, 0.03, 0.025, "sine"); },
+      tock: (t) => { noise(t, 0.03, 0.3, 1800, 3); pluck(880, t, 0.06, 0.05, "sine"); },
+    },
+    rasm: {                                                  // pencil and paper: soft marimba, a light scratch
+      deal: (t) => { noise(t, 0.18, 0.12, 2200, 0.7, 900); kal(587, t + 0.1, 0.05); },
+      turn: (t) => { wood(523, t, 0.09); wood(784, t + 0.1, 0.07); }, chat: (t) => wood(880, t, 0.04),
+      made: (t) => arp(kal, [587, 740, 880, 1175], t, 0.09, 0.07), pass: (t) => wood(330, t, 0.08),
+      failed: (t) => arp(kal, [440, 370], t, 0.16, 0.06),
+      tick: (t) => { noise(t, 0.025, 0.22, 2600, 3); pluck(1300, t, 0.03, 0.025, "sine"); },
+      tock: (t) => { noise(t, 0.03, 0.3, 1800, 3); pluck(880, t, 0.06, 0.05, "sine"); },
+    },
+  };
+  const GAME = (location.pathname.match(/\/(hokm|baloot|jackaroo|carrom|khalis|huroof|rasm)\//) || [])[1] || "hokm";
   const SFX = {
     card: (t) => { noise(t, 0.08, 0.7, 2400, 0.7); tone(180, t, 0.05, "sine", 0.06); },
     deal: (t) => { for (let i = 0; i < 6; i++) noise(t + i * 0.055, 0.05, 0.35, 3200, 0.9); },
@@ -108,16 +187,17 @@
     reveal: (t) => { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, t + i * 0.08, 0.5, "triangle", 0.11)); noise(t + 0.35, 0.7, 0.1, 7000, 0.6); },
     made: (t) => { tone(784, t, 0.2, "triangle", 0.12); tone(1046, t + 0.12, 0.4, "triangle", 0.12); },
     failed: (t) => { tone(330, t, 0.25, "sine", 0.1); tone(262, t + 0.16, 0.4, "sine", 0.1); },
-    burn: (t) => { noise(t, 0.9, 0.6, 2200, 0.6, 160); tone(220, t, 0.7, "sawtooth", 0.04, 70); },
+    burn: (t) => { noise(t, 0.7, 0.3, 1600, 0.6, 160); pluck(140, t, 0.5, 0.1, "sine"); },
     strike: (t) => { noise(t, 0.06, 0.9, 900, 1.2); tone(320, t, 0.08, "triangle", 0.12, 180); },
     pocket: (t) => { tone(190, t, 0.22, "sine", 0.2, 90); noise(t, 0.12, 0.4, 600, 0.8); },
-    win: (t) => { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone(f, t + i * 0.11, 0.55, "triangle", 0.12)); },
-    lose: (t) => { [392, 349, 311, 262].forEach((f, i) => tone(f, t + i * 0.17, 0.45, "sine", 0.11)); },
+    win: (t) => arp(kal, [523, 659, 784, 1046, 1318], t, 0.13, 0.07),
+    lose: (t) => arp(kal, [392, 349, 311, 262], t, 0.18, 0.06),
   };
   function sfx(name) {
-    if (muted || !SFX[name]) return;
+    const play = THEMES[GAME][name] || SFX[name];
+    if (muted || !play) return;
     const a = audio(); if (!a || a.state !== "running") return;
-    try { SFX[name](a.currentTime + 0.01); } catch (e) { /* no audio */ }
+    try { play(a.currentTime + 0.01); } catch (e) { /* no audio */ }
   }
   // a short line on screen («فلان سار ستة», «دبل»): it shows a moment and goes; several wait their turn
   const sayBar = el("div", null); sayBar.id = "saybar"; sayBar.hidden = true;
@@ -390,7 +470,7 @@
     if (!c.badges.length) badges.append(el("span", "empty", "ما عندك اوسمه للحين • فز واجمعها"));
     for (const [icon, name] of c.badges) { const b = el("span", "badge", icon); b.title = name; b.append(el("small", null, name)); badges.append(b); }
     const per = el("div", "per-game");
-    const NAMES = { hokm: "حكم", baloot: "بلوت", jackaroo: "جاكارو", carrom: "كيرم", khalis: "اونو", huroof: "سمّي" };
+    const NAMES = { hokm: "حكم", baloot: "بلوت", jackaroo: "جاكارو", carrom: "كيرم", khalis: "اونو", huroof: "سمّي", rasm: "ارسم" };
     for (const k in c.per_game) per.append(el("span", null, `${NAMES[k] || k} ${c.per_game[k].w}/${c.per_game[k].g}`));
     const close = el("button", "ghost wide", "تم"); close.onclick = () => { sheet.hidden = true; };
     box.append(el("div", "sheet-title", "حسابي بالالعاب"), head, bar, stats, el("div", "sub", "الاوسمه"), badges,
@@ -452,6 +532,8 @@
       if (m.t === "profile") showProfile(m);
       if (m.t === "chat") onChat(m);
       if (m.t === "voice") onVoice(m);
+      if ((m.t === "ink" || m.t === "ink_all") && game && game.message) game.message(m);   // «ارسم»: the drawing
+      if ((m.t === "ink" || m.t === "ink_all") && game && game.message) game.message(m);   // «ارسم»: the drawing
     };
     ws.onclose = () => { notice("انقطع الاتصال… يرجع بروحه"); setTimeout(connect, retry); retry = Math.min(retry * 2, 8000); };
   }
