@@ -315,44 +315,71 @@ async def private_clean(m: Message):
         await m.answer(text, reply_markup=markup)
 
 
+async def add_user_from(m: Message, text: str | None) -> bool:
+    """يضيف مستخدم من: رسالة محوّلة ، @يوزر ، رابط t.me ، أو آيدي. يرجّع True لو نجح."""
+    uid, uname, name = None, None, ""
+    if m.forward_from:
+        uid, uname, name = m.forward_from.id, m.forward_from.username, m.forward_from.full_name
+    elif text:
+        t = text.strip()
+        if "t.me/" in t:
+            t = t.rstrip("/").rsplit("/", 1)[-1]
+        t = t.lstrip("@").strip()
+        if t.lstrip("-").isdigit():
+            uid = int(t)
+        elif t and t.replace("_", "").isalnum() and t.isascii():
+            uname = t
+    if not uid and not uname:
+        hidden = m.forward_origin is not None and not m.forward_from
+        await m.answer(
+            "❌ ما فهمت. أرسل يوزر مثل <code>@name</code> أو آيدي رقم مثل <code>123456789</code>."
+            + ("\n<i>التحويل ما زبط لأن الشخص مخفي حسابه بالتحويل، أرسل يوزره أو آيديه بدال.</i>"
+               if hidden else ""))
+        return False
+    if uid and not name:
+        try:
+            c = await bot.get_chat(uid)
+            name, uname = c.full_name, c.username or uname
+        except TelegramBadRequest:
+            pass
+    db.add_allowed(uid, uname, name or (f"@{uname}" if uname else str(uid)))
+    await m.answer(f"✅ تمت الإضافة: <b>{name or (('@' + uname) if uname else uid)}</b>",
+                   message_effect_id=ui.FX_LIKE)
+    text_, markup = ui.users(db.allowed_list())
+    await m.answer(text_, reply_markup=markup)
+    return True
+
+
+@dp.message(Command("add"), F.chat.type == ChatType.PRIVATE)
+async def add_cmd(m: Message, command: CommandObject):
+    if not is_owner(m.from_user):
+        await m.answer("🔒 للمالك بس")
+        return
+    if not command.args and not m.reply_to_message:
+        await m.answer("اكتب: <code>/add @username</code> أو <code>/add 123456789</code>")
+        return
+    await add_user_from(m, command.args)
+
+
 @dp.message(F.chat.type == ChatType.PRIVATE)
 async def private_input(m: Message):
     u = m.from_user
+    if not can_use(u):
+        await m.answer(f"🔒 هذا البوت خاص.\nآيديك: <code>{u.id}</code>")
+        return
     state = STATE.get(u.id)
-    if not state or not can_use(u):
+    if not state:
+        t = (m.text or "").strip()
+        if is_owner(u) and (m.forward_origin or t.startswith("@") or t.isdigit() or "t.me/" in t):
+            await add_user_from(m, m.text)     # المالك أرسل يوزر/آيدي/تحويل مباشرة
+        else:
+            await show_home(m, u)
         return
     kind = state[0]
 
     if kind == "add_user" and is_owner(u):
-        uid, uname, name = None, None, ""
-        if m.forward_from:
-            uid, uname, name = m.forward_from.id, m.forward_from.username, m.forward_from.full_name
-        elif m.text:
-            t = m.text.strip()
-            if t.lstrip("-").isdigit():
-                uid = int(t)
-            else:
-                if "t.me/" in t:
-                    t = t.rstrip("/").rsplit("/", 1)[-1]
-                t = t.lstrip("@")
-                if t and t.replace("_", "").isalnum() and t.isascii():
-                    uname = t
-        if not uid and not uname:
-            await m.answer("❌ ما فهمت. أرسل يوزر مثل <code>@name</code> أو آيدي رقم."
-                           + ("\n<i>(التحويل ما زبط لأن حسابه مخفي، أرسل يوزره)</i>" if m.forward_origin else ""))
-            return
-        if uid and not name:
-            try:
-                c = await bot.get_chat(uid)
-                name, uname = c.full_name, c.username or uname
-            except TelegramBadRequest:
-                pass
-        db.add_allowed(uid, uname, name or (f"@{uname}" if uname else str(uid)))
-        STATE.pop(u.id, None)
-        await m.answer(f"✅ تمت الإضافة: <b>{name or uname or uid}</b>", message_effect_id=ui.FX_LIKE)
-        text, markup = ui.users(db.allowed_list())
-        await m.answer(text, reply_markup=markup)
-
+        if await add_user_from(m, m.text):
+            STATE.pop(u.id, None)
     elif kind == "add_word" and is_owner(u) and m.text:
         w = m.text.strip()
         if len(w) > 20 or " " in w or w.startswith("/"):
@@ -530,7 +557,8 @@ async def main():
     me = await bot.get_me()
     BOT_ID = me.id
     await bot.set_my_commands([BotCommand(command="start", description="لوحة التحكم ✨"),
-                               BotCommand(command="clean", description="القروبات 🧹")],
+                               BotCommand(command="clean", description="القروبات 🧹"),
+                               BotCommand(command="add", description="إضافة مستخدم ➕")],
                               scope=BotCommandScopeAllPrivateChats())
     await bot.set_my_commands([BotCommand(command="clean", description="تنظيف على طول 🧹")],
                               scope=BotCommandScopeAllGroupChats())
