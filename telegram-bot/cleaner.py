@@ -95,19 +95,6 @@ async def _ban_one(bot: Bot, job: Job, user_id: int, gate: asyncio.Event) -> boo
     return False
 
 
-async def _unban_one(bot: Bot, job: Job, user_id: int, gate: asyncio.Event):
-    """فك الحظر (وضع الطرد) عشان العضو يقدر يرجع. ما يأثّر على عدّاد الطرد."""
-    for _ in range(3):
-        await gate.wait()
-        try:
-            await bot.unban_chat_member(job.chat_id, user_id, only_if_banned=True)
-            return
-        except TelegramRetryAfter as e:
-            await _pause_gate(gate, e.retry_after)
-        except Exception:  # noqa: BLE001
-            return
-
-
 async def _drain(coro_factory, items, concurrency, stop_flag):
     queue: asyncio.Queue = asyncio.Queue()
     for it in items:
@@ -124,23 +111,14 @@ async def _drain(coro_factory, items, concurrency, stop_flag):
     await asyncio.gather(*(worker() for _ in range(concurrency)))
 
 
-async def run(bot: Bot, job: Job, targets: list, concurrency: int = 20):
-    """ينظف قائمة targets (دفعة وحدة). ممكن تنادى أكثر من مرة لنفس الـ job.
-    مرحلة 1: حظر الكل بأقصى سرعة (هم يطلعون فوراً).
-    مرحلة 2 (وضع الطرد فقط): فك الحظر عنهم عشان يقدرون يرجعون — بعد ما طلعوا."""
+async def run(bot: Bot, job: Job, targets: list, concurrency: int = 30):
+    """يحظر قائمة targets بأقصى سرعة (دفعة وحدة). ممكن تنادى أكثر من مرة لنفس الـ job."""
     job.rounds += 1
     job.phase = "clean"
     gate = asyncio.Event()
     gate.set()
-    banned: list[int] = []
 
     async def ban(uid):
-        if await _ban_one(bot, job, uid, gate):
-            banned.append(uid)
+        await _ban_one(bot, job, uid, gate)
 
     await _drain(ban, targets, concurrency, lambda: job.stopped)
-
-    if job.mode == "kick" and banned and not job.stopped:
-        async def unban(uid):
-            await _unban_one(bot, job, uid, gate)
-        await _drain(unban, banned, concurrency, lambda: False)

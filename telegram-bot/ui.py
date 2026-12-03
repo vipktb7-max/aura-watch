@@ -25,10 +25,6 @@ TARGETS = {
     "deleted": "👻 الحسابات المحذوفة",
     "bots":    "🤖 البوتات",
 }
-MODES = {
-    "kick": "👢 طرد (يقدر يرجع)",
-    "ban":  "⛔ حظر نهائي",
-}
 PRESETS = [10, 50, 100, 250, 500, 1000, 2500, 5000]
 
 
@@ -68,8 +64,7 @@ def home(is_owner: bool, words, st):
         f"{LINE}\n"
         f"🔑 كلمات التنظيف: <b>{' ، '.join(escape(w) for w in words) or '—'}</b>\n"
         f"🔢 العدد: <b>{count_label(st['count'])}</b>\n"
-        f"🎯 الهدف: <b>{TARGETS[st['target']]}</b>\n"
-        f"⚙️ الوضع: <b>{MODES[st['mode']]}</b>\n\n"
+        f"🎯 الهدف: <b>{TARGETS[st['target']]}</b>\n\n"
         "<blockquote expandable><b>📌 الطريقة</b>\n"
         "1. ضيف البوت للقروب وارفعه مشرف مع صلاحية <b>حظر المستخدمين</b>\n"
         "2. اكتب بالقروب وحدة من كلمات التنظيف أو /clean\n"
@@ -128,11 +123,9 @@ def settings(st, end_msg=""):
     text = (f"<b>⚙️ الإعدادات</b>\n{LINE}\n"
             f"🔢 العدد لما تكتب الكلمة بدون رقم: <b>{count_label(st['count'])}</b>\n"
             f"🎯 الهدف: <b>{TARGETS[st['target']]}</b>\n"
-            f"⚙️ الوضع: <b>{MODES[st['mode']]}</b>\n"
             f"📝 رسالة النهاية: <b>{shown or '— (ما يكتب شي)'}</b>")
     return text, kb(
-        [b("🔢 العدد", "sc")],
-        [b("🎯 الهدف", "st"), b("⚙️ الوضع", "sm")],
+        [b("🔢 العدد", "sc"), b("🎯 الهدف", "st")],
         [b("📝 رسالة النهاية", "se")],
         [b("⬅️ رجوع", "home")],
     )
@@ -155,16 +148,6 @@ ASK_END = "✍️ أرسل نص رسالة النهاية:"
 def pick_target(current):
     rows = [[b(("✅ " if k == current else "") + v, f"set:target:{k}")] for k, v in TARGETS.items()]
     return "<b>🎯 مين تبي تشيل؟</b>", kb(*rows, [b("⬅️ رجوع", "settings")])
-
-
-def pick_mode(current):
-    rows = [[b(("✅ " if k == current else "") + v, f"set:mode:{k}")] for k, v in MODES.items()]
-    return (
-        "<b>⚙️ طريقة الإزالة</b>\n\n"
-        "👢 <b>طرد</b>: يطلع من القروب ويقدر يرجع برابط\n"
-        "⛔ <b>حظر</b>: ما يقدر يرجع إلا لو فكيت الحظر",
-        kb(*rows, [b("⬅️ رجوع", "settings")]),
-    )
 
 
 def pick_default_count(current):
@@ -219,7 +202,7 @@ def dashboard(chat, live_count, stats, st, scan_ok):
         f"🗂 جاهزين للتنظيف: <b>{stats['total']:,}</b>\n"
         f"👻 محذوفين: <b>{stats['deleted']:,}</b>   🤖 بوتات: <b>{stats['bots']:,}</b>\n"
         f"{LINE}\n"
-        f"🎯 {TARGETS[st['target']]}   ⚙️ {MODES[st['mode']]}"
+        f"🎯 {TARGETS[st['target']]}   ⛔ حظر"
     )
     if not scan_ok:
         text += ("\n\n<blockquote>💡 حط <code>API_ID</code> و <code>API_HASH</code> بملف .env "

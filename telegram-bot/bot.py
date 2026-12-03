@@ -292,7 +292,7 @@ async def run_clean(cid: int, n: int, msg: Message | None, end_group: int | None
         live = await bot.get_chat_member_count(cid)
     except TelegramBadRequest:
         live = 0
-    job = cleaner.Job(chat_id=cid, mode=st["mode"], total=n or max(live, 1))
+    job = cleaner.Job(chat_id=cid, mode="ban", total=n or max(live, 1))
     cleaner.JOBS[cid] = job
     title = (db.chat(cid) or {"title": str(cid)})["title"]
 
@@ -651,8 +651,6 @@ async def on_button(c: CallbackQuery):
         await msg.answer(ui.ASK_COUNT)
     elif act == "st" and owner:
         await safe_edit(msg, *ui.pick_target(db.gsettings()["target"]))
-    elif act == "sm" and owner:
-        await safe_edit(msg, *ui.pick_mode(db.gsettings()["mode"]))
     elif act == "se" and owner:
         STATE[u.id] = ("set_end",)
         await safe_edit(msg, *ui.end_message_screen(db.get_kv("end_msg", "")))
@@ -665,8 +663,7 @@ async def on_button(c: CallbackQuery):
         return
     elif act == "set" and owner and len(parts) == 3:
         key, val = parts[1], parts[2]
-        if (key == "target" and val in ui.TARGETS) or (key == "mode" and val in ui.MODES) \
-                or (key == "count" and val.isdigit()):
+        if (key == "target" and val in ui.TARGETS) or (key == "count" and val.isdigit()):
             db.set_kv(key, val)
         await safe_edit(msg, *ui.settings(db.gsettings(), db.get_kv("end_msg", "")))
         await c.answer("✅ انحفظ")
@@ -696,7 +693,7 @@ async def on_button(c: CallbackQuery):
             await c.answer("⏳ فيه تنظيف شغال الحين", show_alert=True)
             return
         await c.answer("⚡")
-        job = cleaner.Job(chat_id=cid, mode="kick", total=1)
+        job = cleaner.Job(chat_id=cid, mode="ban", total=1)
         await safe_edit(msg, *ui.progress(job, 0, db.chat(cid)["title"]))
         try:
             live = await bot.get_chat_member_count(cid)
