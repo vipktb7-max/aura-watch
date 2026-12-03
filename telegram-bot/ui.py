@@ -196,7 +196,19 @@ def groups(gs):
             "أو اكتب <code>/clean</code> بالقروب مباشرة وبيشتغل.</blockquote>"
         )
     rows = [[b(f"👥 {escape(g['title'] or 'قروب')}", f"g:{g['chat_id']}")] for g in gs]
-    return text, kb(*rows, [b("🔄 تحديث", "groups")], [b("⬅️ رجوع", "home")])
+    return text, kb(*rows, [b("➕ أضف قروب", "ga")], [b("🔄 تحديث", "groups")],
+                    [b("⬅️ رجوع", "home")])
+
+
+ASK_GROUP = (
+    "<b>➕ إضافة قروب</b>\n\n"
+    "أرسل لي وحدة من هذي عشان أسجّل القروب (لازم أكون عضو ومشرف فيه):\n"
+    "• يوزر القروب: <code>@group</code>\n"
+    "• رابط القروب: <code>https://t.me/group</code>\n"
+    "• آيدي القروب: <code>-1001234567890</code>\n"
+    "• أو حوّل لي أي رسالة من القروب\n\n"
+    "<blockquote>قروب خاص بدون يوزر؟ حوّل رسالة منه لـ <code>@getidsbot</code> "
+    "يعطيك الآيدي، وارسله لي.</blockquote>")
 
 
 def dashboard(chat, live_count, stats, st, scan_ok):

@@ -8,6 +8,7 @@ import logging
 import os
 import ssl
 import time
+from html import escape as html_escape
 
 import aiohttp
 import certifi
@@ -406,6 +407,49 @@ async def add_user_from(m: Message, text: str | None) -> bool:
     return True
 
 
+async def add_group_from(m: Message, text: str | None) -> bool:
+    """يسجّل قروب من: رسالة محوّلة منه ، @يوزر القروب ، رابط t.me ، أو آيدي رقمي.
+    يتأكد إن البوت عضو بالقروب فعلاً قبل ما يحفظه."""
+    ref = None
+    if m.forward_from_chat:                       # تحويل من قناة/سوبر قروب
+        ref = m.forward_from_chat.id
+    elif text:
+        t = text.strip()
+        if "t.me/" in t:
+            t = t.rstrip("/").rsplit("/", 1)[-1]
+        t = t.strip()
+        if t.lstrip("-").isdigit():
+            ref = int(t)
+        elif t.lstrip("@").replace("_", "").isalnum() and t.lstrip("@").isascii():
+            ref = "@" + t.lstrip("@")
+    if ref is None:
+        await m.answer(
+            "❌ ما فهمت القروب. أرسل وحدة من هذي:\n"
+            "• يوزر القروب: <code>@group</code>\n"
+            "• رابط القروب: <code>https://t.me/group</code>\n"
+            "• آيدي القروب: <code>-1001234567890</code>\n"
+            "• أو حوّل أي رسالة من القروب لي\n\n"
+            "<blockquote>القروب الخاص (بدون يوزر)؟ حوّل رسالة منه لـ <code>@getidsbot</code> "
+            "عشان تجيب آيديه، وارسله لي.</blockquote>")
+        return False
+    try:
+        ch = await bot.get_chat(ref)
+    except (TelegramBadRequest, TelegramForbiddenError):
+        await m.answer("❌ ما قدرت أوصل لهذا القروب. تأكد إني <b>عضو ومشرف</b> فيه، "
+                       "وإن الآيدي/اليوزر صحيح.")
+        return False
+    if ch.type not in ("group", "supergroup"):
+        await m.answer("❌ هذا مو قروب.")
+        return False
+    db.add_chat(ch.id, ch.title or str(ch.id))
+    await m.answer(f"✅ انضاف القروب: <b>{html_escape(ch.title or str(ch.id))}</b>",
+                   message_effect_id=ui.FX_LIKE)
+    await refresh_titles(db.chats())
+    text_, markup = ui.groups(db.chats())
+    await m.answer(text_, reply_markup=markup)
+    return True
+
+
 @dp.message(Command("add"), F.chat.type == ChatType.PRIVATE)
 async def add_cmd(m: Message, command: CommandObject):
     if not is_owner(m.from_user):
@@ -435,6 +479,9 @@ async def private_input(m: Message):
 
     if kind == "add_user" and is_owner(u):
         if await add_user_from(m, m.text):
+            STATE.pop(u.id, None)
+    elif kind == "add_group" and is_owner(u):
+        if await add_group_from(m, m.text):
             STATE.pop(u.id, None)
     elif kind == "add_word" and is_owner(u) and m.text:
         w = m.text.strip()
@@ -490,7 +537,7 @@ async def start_private_clean(user_chat: int, cid: int, n: int):
 
 
 # ================= الأزرار =================
-KEEP_STATE = {"ua", "wa", "scu", "cu", "se"}
+KEEP_STATE = {"ua", "wa", "scu", "cu", "se", "ga"}
 
 
 @dp.callback_query()
@@ -524,6 +571,9 @@ async def on_button(c: CallbackQuery):
     elif act == "groups":
         await refresh_titles(db.chats())
         await safe_edit(msg, *ui.groups(db.chats()))
+    elif act == "ga" and owner:
+        STATE[u.id] = ("add_group",)
+        await msg.answer(ui.ASK_GROUP)
 
     # ---- المسموح لهم (للمالك) ----
     elif act == "users" and owner:
