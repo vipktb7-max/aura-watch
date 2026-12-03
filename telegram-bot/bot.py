@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import os
+import time
 
 from dotenv import load_dotenv
 
@@ -36,6 +37,8 @@ bot = Bot(TOKEN, default=DefaultBotProperties(
 dp = Dispatcher()
 WAITING_COUNT: dict[int, tuple[int, int]] = {}   # user_id -> (chat_id, panel message id)
 SCANNING: set[int] = set()
+LAST_SCAN: dict[int, float] = {}
+SCAN_TTL = 300   # ثواني: ما يعيد الجلب إذا جلب قبل 5 دقايق
 
 DELETED_NAMES = {"deleted account", "حساب محذوف"}
 
@@ -125,15 +128,6 @@ async def group_panel(m: Message):
     )
 
 
-@dp.message(Command("scan"), F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP}))
-async def group_scan(m: Message):
-    db.add_chat(m.chat.id, m.chat.title)
-    if not await is_admin(m.chat.id, m.from_user.id):
-        return
-    status = await m.reply("📥 جاري جلب الأعضاء...")
-    await do_scan(m.chat.id, status, back=False)
-
-
 @dp.message(F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP}), F.from_user)
 async def on_group_message(m: Message):
     u = m.from_user
@@ -190,9 +184,11 @@ async def custom_count(m: Message):
     if n <= 0 or avail == 0:
         await m.answer("❌ ما فيه أعضاء متاحين بهذا العدد.", message_effect_id=ui.FX_POOP)
         return
-    n = min(n, avail)
-    text, markup = ui.confirm(db.chat(cid), n, st)
-    await m.answer(text, reply_markup=markup, message_effect_id=ui.FX_LIKE)
+    if cid in cleaner.JOBS:
+        await m.answer("⏳ فيه تنظيف شغال الحين")
+        return
+    msg = await m.answer("🚀 <b>انطلقنا!</b>", message_effect_id=ui.FX_FIRE)
+    await start_cleaning(msg, cid, min(n, avail), st)
 
 
 # ================= الأزرار =================
@@ -242,13 +238,15 @@ async def cb_router(c: CallbackQuery):
         if cid in cleaner.JOBS:
             await c.answer("⏳ فيه تنظيف شغال الحين", show_alert=True)
             return
+        await c.answer("⚡")
+        await ensure_members(cid, c.message)
         await sync_admins(cid)
         avail = db.count_targets(cid, st["target"])
         if avail == 0:
-            await c.answer("😅 ما فيه أعضاء بهذا الهدف. جرّب تحدّث القائمة أو غيّر الهدف.", show_alert=True)
+            await safe_edit(c.message, "😅 ما فيه أعضاء بهذا الهدف، جرّب تغيّر الهدف.",
+                            ui.kb([ui.b("⬅️ رجوع", f"g:{cid}", ButtonStyle.PRIMARY)]))
             return
         await safe_edit(c.message, *ui.choose_count(cid, avail))
-        await c.answer()
 
     elif action == "cu":
         WAITING_COUNT[c.from_user.id] = (cid, c.message.message_id)
@@ -256,10 +254,6 @@ async def cb_router(c: CallbackQuery):
         await c.message.answer("✍️ اكتب العدد اللي تبيه (رقم بس):")
 
     elif action == "n" and arg and arg.isdigit():
-        await safe_edit(c.message, *ui.confirm(db.chat(cid), int(arg), st))
-        await c.answer()
-
-    elif action == "ok" and arg and arg.isdigit():
         if cid in cleaner.JOBS:
             await c.answer("⏳ فيه تنظيف شغال الحين", show_alert=True)
             return
@@ -271,13 +265,6 @@ async def cb_router(c: CallbackQuery):
         if job:
             job.stopped = True
         await c.answer("⏹ جاري الإيقاف...")
-
-    elif action == "s":
-        if not scanner.available():
-            await c.answer("⚠️ حط API_ID و API_HASH بملف .env أول", show_alert=True)
-            return
-        await c.answer("📥 جاري الجلب...")
-        await do_scan(cid, c.message, back=True)
 
     else:
         await c.answer()
@@ -312,11 +299,11 @@ async def start_cleaning(msg: Message, cid: int, n: int, st: dict):
     await msg.answer(text, reply_markup=markup, message_effect_id=fx)
 
 
-async def do_scan(cid: int, msg: Message, back: bool):
-    if cid in SCANNING:
+async def ensure_members(cid: int, msg: Message):
+    """يجلب قائمة الأعضاء تلقائياً (بدون ما تضغط شي) لو آخر جلب قديم."""
+    if not scanner.available() or cid in SCANNING:
         return
-    if not scanner.available():
-        await safe_edit(msg, "⚠️ لازم تحط <code>API_ID</code> و <code>API_HASH</code> بملف .env")
+    if time.time() - LAST_SCAN.get(cid, 0) < SCAN_TTL:
         return
     SCANNING.add(cid)
     tick = 0
@@ -324,17 +311,15 @@ async def do_scan(cid: int, msg: Message, back: bool):
     async def progress(n):
         nonlocal tick
         tick += 1
-        await safe_edit(msg, f"{ui.SPINNER[tick % 4]} <b>جاري جلب الأعضاء...</b>\n\n📥 {n:,} عضو")
+        await safe_edit(msg, f"{ui.SPINNER[tick % 4]} <b>جاري التجهيز...</b>\n\n⚡ {n:,} عضو")
 
-    back_kb = ui.kb([ui.b("⬅️ رجوع", f"g:{cid}", ButtonStyle.PRIMARY)]) if back else None
     try:
         await progress(0)
-        total = await scanner.scan(cid, TOKEN, progress)
-        await sync_admins(cid)
-        await safe_edit(msg, f"✅ <b>تم!</b> انحفظ <b>{total:,}</b> عضو.", back_kb)
-    except Exception as e:  # noqa: BLE001
-        log.exception("scan failed")
-        await safe_edit(msg, f"❌ فشل الجلب:\n<code>{type(e).__name__}: {e}</code>", back_kb)
+        await scanner.scan(cid, TOKEN, progress)
+        LAST_SCAN[cid] = time.time()
+    except Exception:  # noqa: BLE001
+        # لو فشل الجلب نكمّل باللي نعرفهم بدل ما نوقف
+        log.exception("member fetch failed")
     finally:
         SCANNING.discard(cid)
 
@@ -347,7 +332,6 @@ async def main():
     await bot.set_my_commands([
         BotCommand(command="start", description="لوحة التحكم ✨"),
         BotCommand(command="clean", description="فتح لوحة التنظيف 🧹"),
-        BotCommand(command="scan", description="جلب كل أعضاء القروب 📥"),
     ])
     log.info("Running as @%s", BOT_USERNAME)
     # chat_member لازم يكون مطلوب صراحة عشان نتتبع الدخول والخروج

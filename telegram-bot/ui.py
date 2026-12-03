@@ -62,8 +62,7 @@ def home(groups) -> tuple[str, InlineKeyboardMarkup]:
         "اختر القروب اللي تبي تنظفه 👇\n\n"
         "<blockquote expandable><b>📌 الطريقة:</b>\n"
         "1. ضيف البوت مشرف بالقروب مع صلاحية <b>حظر المستخدمين</b>\n"
-        "2. اكتب /scan بالقروب أو اضغط \"تحديث القائمة\"\n"
-        "3. اختار العدد ونوع الأعضاء واضغط تأكيد\n"
+        "2. اضغط 🧹 تنظيف واختار العدد\n"
         "والبوت يكمّل الشغل عنك 🧹</blockquote>"
     )
     rows = [[b(f"👥 {g['title']}", f"g:{g['chat_id']}", ButtonStyle.PRIMARY)] for g in groups]
@@ -79,26 +78,20 @@ def dashboard(chat, live_count, stats, st, scan_ok) -> tuple[str, InlineKeyboard
         f"<b>👥 {escape(chat['title'])}</b>\n"
         "━━━━━━━━━━━━━━━\n"
         f"👤 الأعضاء بالقروب: <b>{live_count:,}</b>\n"
-        f"🗂 المعروفين للبوت: <b>{stats['total']:,}</b>\n"
+        f"🗂 جاهزين للتنظيف: <b>{stats['total']:,}</b>\n"
         f"👻 محذوفين: <b>{stats['deleted']:,}</b>   🤖 بوتات: <b>{stats['bots']:,}</b>\n"
         f"😶 ما تكلموا: <b>{stats['silent']:,}</b>\n"
         "━━━━━━━━━━━━━━━\n"
         f"🎯 الهدف: <b>{TARGETS[st['target']]}</b>\n"
         f"⚙️ الوضع: <b>{MODES[st['mode']]}</b>"
     )
-    if stats["total"] < live_count * 0.9:
-        text += (
-            "\n\n<blockquote>💡 البوت ما يعرف كل الأعضاء. "
-            + ("اضغط <b>تحديث القائمة</b> عشان يجلبهم كلهم."
-               if scan_ok else
-               "حط <code>API_ID</code> و <code>API_HASH</code> بملف .env عشان يقدر يجلبهم كلهم.")
-            + "</blockquote>"
-        )
+    if not scan_ok and stats["total"] < live_count * 0.9:
+        text += ("\n\n<blockquote>💡 حط <code>API_ID</code> و <code>API_HASH</code> بملف .env "
+                 "عشان البوت يوصل لكل الأعضاء.</blockquote>")
     return text, kb(
         [b("🧹 ابدأ التنظيف", f"c:{cid}", ButtonStyle.DANGER)],
         [b("🎯 تغيير الهدف", f"T:{cid}", ButtonStyle.PRIMARY),
          b("⚙️ تغيير الوضع", f"M:{cid}", ButtonStyle.PRIMARY)],
-        [b("📥 تحديث القائمة", f"s:{cid}", ButtonStyle.SUCCESS)],
         [b("⬅️ رجوع", "home")],
     )
 
@@ -136,25 +129,8 @@ def choose_count(cid, available):
     rows.append([b("✍️ عدد مخصص", f"cu:{cid}", ButtonStyle.PRIMARY)])
     rows.append([b("⬅️ رجوع", f"g:{cid}")])
     return (
-        f"<b>🔢 كم عضو تبي تنظف؟</b>\n\nالمتاح حسب الهدف: <b>{available:,}</b>",
+        f"<b>🔢 كم عضو تبي تنظف؟</b>\n\nالمتاح: <b>{available:,}</b>\n<i>اضغط العدد ويبدأ على طول ⚡ (المشرفين محميين 🛡)</i>",
         kb(*rows),
-    )
-
-
-def confirm(chat, n, st):
-    cid = chat["chat_id"]
-    return (
-        "<b>⚠️ تأكيد التنظيف</b>\n"
-        "━━━━━━━━━━━━━━━\n"
-        f"👥 القروب: <b>{escape(chat['title'])}</b>\n"
-        f"🔢 العدد: <b>{n:,}</b>\n"
-        f"🎯 الهدف: <b>{TARGETS[st['target']]}</b>\n"
-        f"⚙️ الوضع: <b>{MODES[st['mode']]}</b>\n\n"
-        "<i>المشرفين ما ينلمسون أبداً 🛡</i>",
-        kb(
-            [b("✅ أكّد وابدأ", f"ok:{cid}:{n}", ButtonStyle.DANGER)],
-            [b("❌ إلغاء", f"g:{cid}", ButtonStyle.SUCCESS)],
-        ),
     )
 
 
