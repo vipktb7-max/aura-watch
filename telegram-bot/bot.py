@@ -133,6 +133,9 @@ async def on_bot_status(ev: ChatMemberUpdated):
         db.remove_chat(ev.chat.id)
         return
     db.add_chat(ev.chat.id, ev.chat.title or str(ev.chat.id))
+    # أول ما يدخل أو يترفّع: يجهّز قائمة الأعضاء تلقائياً بالخلفية
+    if is_present(st):
+        asyncio.create_task(prescan(ev.chat.id))
     # متخفّي: ما نرسل ولا رسالة لما نُضاف أو نترفّع مشرف
 
 
@@ -236,6 +239,30 @@ async def trigger_group_clean(m: Message, n: int | None):
 
 
 # ================= التنظيف (قلب البوت) =================
+def is_present(status) -> bool:
+    """البوت موجود فعلاً بالقروب (مو مطرود/طالع)."""
+    return status in (ChatMemberStatus.MEMBER, ChatMemberStatus.ADMINISTRATOR,
+                      ChatMemberStatus.CREATOR, ChatMemberStatus.RESTRICTED)
+
+
+async def prescan(cid: int):
+    """جلب وتجهيز أعضاء القروب تلقائياً بالخلفية أول ما يدخله البوت."""
+    if not scanner.available():
+        return
+    if time.time() - LAST_SCAN.get(cid, 0) < SCAN_TTL:
+        return
+    try:
+        live = await bot.get_chat_member_count(cid)
+    except TelegramBadRequest:
+        live = 0
+    try:
+        n = await scanner.scan(cid, TOKEN, None, live_count=live)
+        LAST_SCAN[cid] = time.time()
+        log.info("prescan: جهّزت %s عضو من القروب %s", n, cid)
+    except Exception:  # noqa: BLE001
+        log.exception("prescan failed for %s", cid)
+
+
 async def fetch_members(cid: int, job: cleaner.Job, live: int, force: bool):
     if not scanner.available():
         return
@@ -442,7 +469,9 @@ async def add_group_from(m: Message, text: str | None) -> bool:
         await m.answer("❌ هذا مو قروب.")
         return False
     db.add_chat(ch.id, ch.title or str(ch.id))
-    await m.answer(f"✅ انضاف القروب: <b>{html_escape(ch.title or str(ch.id))}</b>",
+    asyncio.create_task(prescan(ch.id))        # يجهّز الأعضاء تلقائياً بالخلفية
+    await m.answer(f"✅ انضاف القروب: <b>{html_escape(ch.title or str(ch.id))}</b>\n"
+                   "<i>أجهّز الأعضاء بالخلفية الحين...</i>",
                    message_effect_id=ui.FX_LIKE)
     await refresh_titles(db.chats())
     text_, markup = ui.groups(db.chats())
