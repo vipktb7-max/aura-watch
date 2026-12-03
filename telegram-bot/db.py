@@ -35,7 +35,7 @@ _conn.executescript(
     CREATE TABLE IF NOT EXISTS settings (
         chat_id INTEGER PRIMARY KEY,
         target  TEXT DEFAULT 'newest',
-        mode    TEXT DEFAULT 'kick'
+        mode    TEXT DEFAULT 'ban'
     );
     """
 )
@@ -78,7 +78,7 @@ def chat(chat_id: int):
 # ---------- settings ----------
 def settings(chat_id: int) -> dict:
     r = _q("SELECT target, mode FROM settings WHERE chat_id=?", (chat_id,))
-    return dict(r[0]) if r else {"target": "newest", "mode": "kick"}
+    return dict(r[0]) if r else {"target": "newest", "mode": "ban"}
 
 
 def set_setting(chat_id: int, key: str, value: str):
@@ -205,7 +205,7 @@ if get_kv("words_init") is None:
 def gsettings() -> dict:
     return {
         "target": get_kv("target", "newest"),
-        "mode": get_kv("mode", "kick"),
+        "mode": get_kv("mode", "ban"),
         "count": int(get_kv("count", 0)),        # 0 = الكل
     }
 
