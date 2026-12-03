@@ -386,7 +386,7 @@
     if (!c.badges.length) badges.append(el("span", "empty", "ما عندك اوسمه للحين • فز واجمعها"));
     for (const [icon, name] of c.badges) { const b = el("span", "badge", icon); b.title = name; b.append(el("small", null, name)); badges.append(b); }
     const per = el("div", "per-game");
-    const NAMES = { hokm: "حكم", baloot: "بلوت", jackaroo: "جاكارو", carrom: "كيرم" };
+    const NAMES = { hokm: "حكم", baloot: "بلوت", jackaroo: "جاكارو", carrom: "كيرم", khalis: "اونو", huroof: "سمّي" };
     for (const k in c.per_game) per.append(el("span", null, `${NAMES[k] || k} ${c.per_game[k].w}/${c.per_game[k].g}`));
     const close = el("button", "ghost wide", "تم"); close.onclick = () => { sheet.hidden = true; };
     box.append(el("div", "sheet-title", "حسابي بالالعاب"), head, bar, stats, el("div", "sub", "الاوسمه"), badges,

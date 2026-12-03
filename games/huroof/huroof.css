@@ -1,0 +1,74 @@
+/* «سمّي»: the letters round a wheel on a night-blue board, the clock in the hub, the word box under it.
+   The frame (bar, notices, end screen) is common.css. */
+body.game-huroof { --tile: #1b2147; --tile-edge: #2d3670; --used: #0d1026; }
+
+/* the players: one chip each, in a row (up to six) */
+#players { display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; min-height: 64px; }
+.pl { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 56px; font-size: 11px; }
+.pl .avatar { width: 40px; height: 40px; font-size: 16px; }
+.pl .ring { inset: -5px; width: 50px; height: 50px; }
+.pl.us .avatar { border-color: var(--us); }
+.pl.turn .avatar { box-shadow: 0 0 0 3px #fff, 0 0 16px rgb(233 185 73 / 70%); }
+.pl.out { opacity: .38; filter: grayscale(.8); }
+.pl.out::after { content: "✖"; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-size: 22px;
+  color: #f43f5e; text-shadow: 0 1px 3px #000; }
+.pl .name { max-width: 56px; }
+.pl .wins { color: var(--gold); letter-spacing: 1px; min-height: 14px; }
+.pl .sit { padding: 6px 2px; width: 54px; font-size: 11px; }
+
+/* the wheel: 24 letter tiles round the hub */
+#table { display: grid; place-items: center; min-height: 230px; }
+#wheel { position: relative; width: var(--size, 300px); height: var(--size, 300px); border-radius: 50%;
+  background: radial-gradient(closest-side, #222a5c, #141a3d 70%, #0c1030);
+  box-shadow: inset 0 0 0 4px #2d3670, inset 0 0 0 7px #e9b94955, 0 18px 40px rgb(0 0 0 / 55%); }
+.lt { position: absolute; left: 50%; top: 50%; width: var(--tile-w, 38px); height: var(--tile-w, 38px); padding: 0;
+  margin: calc(var(--tile-w, 38px) / -2) 0 0 calc(var(--tile-w, 38px) / -2); border-radius: 10px;
+  transform: rotate(var(--a)) translateY(calc(var(--rad, 120px) * -1)) rotate(calc(var(--a) * -1));
+  background: linear-gradient(180deg, #2a3270, var(--tile)); border: 1px solid var(--tile-edge);
+  display: grid; place-items: center; overflow: visible;
+  font: 700 calc(var(--tile-w, 38px) * .52)/1.6 "Noto Sans Arabic", Tahoma, system-ui, sans-serif; color: #fff;
+  box-shadow: 0 3px 0 #0a0d24, 0 4px 10px rgb(0 0 0 / 40%); transition: background .15s, box-shadow .15s, opacity .2s; }
+.lt.used { background: var(--used); color: #4b5285; border-color: #1a1f45; box-shadow: inset 0 2px 4px #000a; }
+.lt.pick { background: linear-gradient(180deg, #ffd56b, #e0a82e); color: #2a1a00; border-color: #fff3;
+  box-shadow: 0 0 0 3px #fff, 0 0 18px rgb(233 185 73 / 75%); }
+.lt.said { animation: press .5s ease; }
+@keyframes press { 40% { transform: rotate(var(--a)) translateY(calc(var(--rad, 120px) * -1)) rotate(calc(var(--a) * -1)) scale(.8); } }
+#wheel.mine .lt:not(.used) { cursor: pointer; }
+
+#hub { position: absolute; left: 50%; top: 50%; width: 56%; height: 56%; transform: translate(-50%, -50%); border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center;
+  background: radial-gradient(closest-side, #f6f1e4, #e3d8bd); box-shadow: 0 6px 0 #a8946a, 0 10px 24px rgb(0 0 0 / 50%);
+  color: #2a1a00; padding: 6px; }
+#topic { font: 700 15px/1.25 "Reem Kufi", system-ui, sans-serif; max-width: 92%; }
+#clock { font: 800 34px/1 "Outfit", system-ui, sans-serif; color: #7c3aed; min-height: 34px; direction: ltr; }
+#clock.low { color: #e11d48; animation: beat .6s ease-in-out infinite; }
+@keyframes beat { 50% { transform: scale(1.15); } }
+.game-huroof #center-note { position: static; transform: none; max-width: 92%; color: #4a3a1a; text-shadow: none; font-size: 11px; }
+.game-huroof #center-note.mine { font-size: 14px; color: #7c3aed; text-shadow: none; animation: none; }
+
+/* the words said this round */
+#words { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 22px; max-height: 50px; overflow: hidden; }
+#words span { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: rgb(255 255 255 / 7%); border: 1px solid var(--line); }
+#words span.mine { border-color: rgb(233 185 73 / 60%); color: var(--gold); }
+
+/* judging a word */
+#vote { text-align: center; display: flex; flex-direction: column; gap: 6px; }
+#vote-word { font: 700 22px/1.2 "Reem Kufi", system-ui, sans-serif; color: var(--gold); }
+#vote-word small { display: block; font: 12px/1.4 system-ui, sans-serif; color: var(--hint); }
+.vote-row { display: flex; gap: 10px; justify-content: center; }
+.vote-row button { min-width: 120px; }
+.catch { background: linear-gradient(180deg, #fb7185, #e11d48); font-weight: 800; box-shadow: 0 6px 18px rgb(225 29 72 / 45%); }
+#vote-count { font-size: 12px; color: var(--hint); }
+
+/* your word */
+#entry { display: flex; gap: 8px; }
+#word { flex: 1; min-width: 0; font: 600 18px/1.2 "Reem Kufi", system-ui, sans-serif; padding: 10px 14px; border-radius: 12px;
+  border: 2px solid var(--gold); background: #0f1330; color: #fff; outline: none; }
+#word.bad { border-color: #e11d48; animation: shake .3s; }
+@keyframes shake { 25% { transform: translateX(6px); } 75% { transform: translateX(-6px); } }
+/* the middle is the button: type, then press it (like slapping the timer) */
+#hub { transition: transform .1s, box-shadow .15s; }
+#hub.go { cursor: pointer; box-shadow: 0 6px 0 #a8946a, 0 0 0 4px rgb(124 58 237 / 45%), 0 10px 24px rgb(0 0 0 / 50%); }
+#hub.go.ready { background: radial-gradient(closest-side, #fff7da, #f2cf6e); animation: hubglow 1s ease-in-out infinite; }
+#hub.go:active { transform: translate(-50%, -50%) translateY(4px) scale(.97); box-shadow: 0 2px 0 #a8946a, 0 6px 14px rgb(0 0 0 / 50%); }
+@keyframes hubglow { 50% { box-shadow: 0 6px 0 #a8946a, 0 0 0 6px rgb(233 185 73 / 70%), 0 0 30px rgb(233 185 73 / 70%); } }
