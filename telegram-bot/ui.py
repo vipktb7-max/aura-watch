@@ -37,6 +37,21 @@ TARGETS = {
 PRESETS = [10, 50, 100, 250, 500, 1000, 2500, 5000]
 
 
+# ---- إيموجي تيليجرام المميّزة (Premium/Custom) ----
+# يعبّيها bot.py وقت التشغيل: { الإيموجي : custom_emoji_id }. اللي مو موجود يظل عادي.
+CUSTOM_EMOJI: dict[str, str] = {}
+
+
+def prem(text: str) -> str:
+    """يحوّل الأيقونات المعروفة لإيموجي مميّزة متحركة (لو متوفرة)."""
+    if not CUSTOM_EMOJI:
+        return text
+    for emoji, cid in CUSTOM_EMOJI.items():
+        if emoji in text:
+            text = text.replace(emoji, f'<tg-emoji emoji-id="{cid}">{emoji}</tg-emoji>')
+    return text
+
+
 def b(text, data):
     return Btn(text=text, callback_data=data)
 
@@ -89,7 +104,7 @@ def home(is_owner: bool, words, st):
             [b("👥 المسموح لهم", "users"), b("🔑 كلمات التنظيف", "words")],
             [b("⚙️ الإعدادات", "settings")],
         ]
-    return text, kb(*rows)
+    return prem(text), kb(*rows)
 
 
 # ================= المسموح لهم =================
@@ -104,7 +119,7 @@ def users(rows):
         text += f"• {escape(r['name'] or '')} {escape(who)} {idt}\n"
         btns.append([b(f"❌ {r['name'] or who or r['user_id']}", f"ud:{r['id']}")])
     text += "\nاضغط ❌ عشان تشيل أحد."
-    return text, kb(*btns, [b("➕ إضافة", "ua")], [b("⬅️ رجوع", "home")])
+    return prem(text), kb(*btns, [b("➕ إضافة", "ua")], [b("⬅️ رجوع", "home")])
 
 
 ASK_USER = (
@@ -122,7 +137,7 @@ def words_screen(ws):
             "إذا أنت أو أحد من المسموح لهم كتب وحدة من هالكلمات بالقروب، البوت يبدأ ينظف على طول.\n\n")
     text += "\n".join(f"• <code>{escape(w)}</code>" for w in ws) or "<i>ما فيه كلمات.</i>"
     rows = [[b(f"❌ {w}", f"wd:{w}")] for w in ws]
-    return text, kb(*rows, [b("➕ إضافة كلمة", "wa")], [b("⬅️ رجوع", "home")])
+    return prem(text), kb(*rows, [b("➕ إضافة كلمة", "wa")], [b("⬅️ رجوع", "home")])
 
 
 ASK_WORD = "<b>➕ إضافة كلمة</b>\n\nأرسل الكلمة اللي تبيها (مثلاً: <code>هلوو</code>)"
@@ -135,7 +150,7 @@ def settings(st, end_msg=""):
             f"🔢 العدد لما تكتب الكلمة بدون رقم: <b>{count_label(st['count'])}</b>\n"
             f"🎯 الهدف: <b>{TARGETS[st['target']]}</b>\n"
             f"📝 رسالة النهاية: <b>{shown or '— (ما يكتب شي)'}</b>")
-    return text, kb(
+    return prem(text), kb(
         [b("🔢 العدد", "sc"), b("🎯 الهدف", "st")],
         [b("📝 رسالة النهاية", "se")],
         [b("⬅️ رجوع", "home")],
@@ -150,7 +165,7 @@ def end_message_screen(end_msg=""):
             f"الحالية:\n{cur}\n\n"
             "أرسل لي النص اللي تبيه، أو اضغط 🗑 عشان تفضّيها.")
     rows = [[b("🗑 تفضية", "se_clear")], [b("⬅️ رجوع", "settings")]]
-    return text, kb(*rows)
+    return prem(text), kb(*rows)
 
 
 ASK_END = "✍️ أرسل نص رسالة النهاية:"
@@ -158,7 +173,7 @@ ASK_END = "✍️ أرسل نص رسالة النهاية:"
 
 def pick_target(current):
     rows = [[b(("✅ " if k == current else "") + v, f"set:target:{k}")] for k, v in TARGETS.items()]
-    return "<b>🎯 مين تبي تشيل؟</b>", kb(*rows, [b("⬅️ رجوع", "settings")])
+    return prem("<b>🎯 مين تبي تشيل؟</b>"), kb(*rows, [b("⬅️ رجوع", "settings")])
 
 
 def pick_default_count(current):
@@ -170,7 +185,7 @@ def pick_default_count(current):
             rows.append(row)
             row = []
     rows.append(row)
-    return ("<b>🔢 العدد الافتراضي</b>\n\nهذا العدد يستخدم لما تكتب الكلمة بدون رقم.",
+    return (prem("<b>🔢 العدد الافتراضي</b>\n\nهذا العدد يستخدم لما تكتب الكلمة بدون رقم."),
             kb(*rows, [b("✍️ عدد مخصص", "scu")], [b("⬅️ رجوع", "settings")]))
 
 
@@ -190,7 +205,7 @@ def groups(gs):
             "أو اكتب <code>/clean</code> بالقروب مباشرة وبيشتغل.</blockquote>"
         )
     rows = [[b(f"👥 {escape(g['title'] or 'قروب')}", f"g:{g['chat_id']}")] for g in gs]
-    return text, kb(*rows, [b("➕ أضف قروب", "ga")], [b("🔄 تحديث", "groups")],
+    return prem(text), kb(*rows, [b("➕ أضف قروب", "ga")], [b("🔄 تحديث", "groups")],
                     [b("⬅️ رجوع", "home")])
 
 
@@ -218,7 +233,7 @@ def dashboard(chat, live_count, stats, st, scan_ok):
     if not scan_ok:
         text += ("\n\n<blockquote>💡 حط <code>API_ID</code> و <code>API_HASH</code> بملف .env "
                  "عشان البوت يوصل لكل الأعضاء.</blockquote>")
-    return text, kb(
+    return prem(text), kb(
         [b("🧹 ابدأ التنظيف", f"c:{cid}")],
         [b("⬅️ رجوع", "groups")],
     )
@@ -236,8 +251,8 @@ def pick_count(cid, available):
     rows.append([b(f"🔥 الكل ({available:,})", f"n:{cid}:0")])
     rows.append([b("✍️ عدد مخصص", f"cu:{cid}")])
     return (
-        f"<b>🔢 كم عضو تبي تنظف؟</b>\n\nالمتاح: <b>{available:,}</b>\n"
-        "<i>اضغط العدد ويبدأ على طول ⚡</i>",
+        prem(f"<b>🔢 كم عضو تبي تنظف؟</b>\n\nالمتاح: <b>{available:,}</b>\n"
+             "<i>اضغط العدد ويبدأ على طول ⚡</i>"),
         kb(*rows, [b("⬅️ رجوع", f"g:{cid}")]),
     )
 
@@ -247,9 +262,9 @@ def progress(job, tick: int, title: str):
     spin = SPINNER[tick % len(SPINNER)]
     if job.phase != "clean" and job.processed == 0:
         return (
-            f"<b>{spin} جاري التجهيز...</b>\n{LINE}\n"
-            f"👥 {escape(title)}\n"
-            f"📥 جلب الأعضاء: <b>{job.fetched:,}</b>",
+            prem(f"<b>{spin} جاري التجهيز...</b>\n{LINE}\n"
+                 f"👥 {escape(title)}\n"
+                 f"📥 جلب الأعضاء: <b>{job.fetched:,}</b>"),
             kb([b("⏹ إيقاف", f"x:{job.chat_id}")]),
         )
     frac = job.processed / job.total if job.total else 1
@@ -264,7 +279,7 @@ def progress(job, tick: int, title: str):
     )
     if job.phase == "fetch":
         text += f"\n\n{spin} <i>جاري جلب الدفعة الجاية...</i>"
-    return text, kb([b("⏹ إيقاف", f"x:{job.chat_id}")])
+    return prem(text), kb([b("⏹ إيقاف", f"x:{job.chat_id}")])
 
 
 def summary(job, title, private=True):
@@ -285,4 +300,4 @@ def summary(job, title, private=True):
         text += f"\n\n<blockquote expandable><b>تفاصيل الأخطاء</b>\n{lines}</blockquote>"
     if not private:
         return text, None
-    return text, kb([b("🔁 تنظيف مرة ثانية", f"c:{job.chat_id}")], [b("🏠 الرئيسية", "home")])
+    return prem(text), kb([b("🔁 تنظيف مرة ثانية", f"c:{job.chat_id}")], [b("🏠 الرئيسية", "home")])

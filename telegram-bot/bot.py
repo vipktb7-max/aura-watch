@@ -752,10 +752,35 @@ async def on_button(c: CallbackQuery):
 
 
 # ================= تشغيل =================
+async def load_custom_emoji():
+    """يجهّز الإيموجي المميّزة من مجموعة رسمية ويعبّي ui.CUSTOM_EMOJI."""
+    want = ["✨", "🧹", "🔑", "🔢", "🎯", "⚙️", "👥", "🥳", "🎉", "⛔", "🛡", "⚡",
+            "👻", "🤖", "📝", "🔄", "➕", "❌", "⏹", "✅", "🏘", "🔒", "🌐", "🆕",
+            "📜", "😶", "👤", "🗂", "⏱", "⏳", "📊", "⏭", "📥", "💡", "🗑", "🏠",
+            "✍️", "👋", "🔁", "📌", "🚀"]
+    try:
+        s = await bot.get_sticker_set("RestrictedEmoji")
+        def norm(e):
+            return (e or "").replace("️", "")
+        by_norm = {}
+        for st in s.stickers:
+            by_norm.setdefault(norm(st.emoji), st.custom_emoji_id)
+        mp = {}
+        for e in want:
+            cid = by_norm.get(norm(e))
+            if cid:
+                mp[e] = cid                 # المفتاح بنفس شكل النص بالواجهة
+        ui.CUSTOM_EMOJI = mp
+        log.info("custom emoji: جهّزت %s إيموجي مميّزة", len(mp))
+    except Exception:  # noqa: BLE001
+        log.warning("ما قدرت أجهّز الإيموجي المميّزة، بستعمل العادية")
+
+
 async def main():
     global BOT_ID
     me = await bot.get_me()
     BOT_ID = me.id
+    await load_custom_emoji()
     await bot.set_my_commands([BotCommand(command="start", description="لوحة التحكم ✨"),
                                BotCommand(command="clean", description="القروبات 🧹"),
                                BotCommand(command="add", description="إضافة مستخدم ➕")],
