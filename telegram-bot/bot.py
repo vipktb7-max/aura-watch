@@ -114,6 +114,29 @@ async def refresh_titles(chats):
     await asyncio.gather(*(one(g["chat_id"]) for g in chats), return_exceptions=True)
 
 
+_STK_CACHE: dict[str, dict] = {}        # set_name -> {emoji: file_id}
+
+
+async def send_sticker(chat_id: int, key: str):
+    """يرسل ملصق متحرك بالخاص (يُجلب مرة ويُخزّن). يتجاهل أي خطأ بصمت."""
+    pair = ui.STK.get(key)
+    if not pair:
+        return
+    set_name, emoji = pair
+    try:
+        if set_name not in _STK_CACHE:
+            s = await bot.get_sticker_set(set_name)
+            cache = {}
+            for st in s.stickers:
+                cache.setdefault(st.emoji, st.file_id)
+            _STK_CACHE[set_name] = cache
+        fid = _STK_CACHE[set_name].get(emoji)
+        if fid:
+            await bot.send_sticker(chat_id, fid)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 async def safe_edit(msg: Message, text, markup=None):
     try:
         await msg.edit_text(text, reply_markup=markup)
@@ -233,7 +256,8 @@ async def trigger_group_clean(m: Message, n: int | None):
     status = None
     if m.from_user:
         try:
-            status = await bot.send_message(m.from_user.id, "⚡ <b>بدأنا...</b>")
+            await send_sticker(m.from_user.id, "broom")
+            status = await bot.send_message(m.from_user.id, "⚡ <b>بدأنا التنظيف...</b>")
         except TelegramForbiddenError:
             status = None
     asyncio.create_task(run_clean(cid, n, status, end_group=cid, allow_fetch=False))
@@ -357,6 +381,7 @@ async def run_clean(cid: int, n: int, msg: Message | None, end_group: int | None
                 pass
             # ملخّص صغير بخاص اللي شغّله، مو بالقروب
             text, markup = ui.summary(job, title, private=True)
+            await send_sticker(msg.chat.id, "meh" if job.done == 0 else "party")
             try:
                 await bot.send_message(msg.chat.id, text, reply_markup=markup,
                                        message_effect_id=ui.FX_POOP if job.done == 0 else ui.FX_PARTY)
@@ -377,6 +402,7 @@ async def run_clean(cid: int, n: int, msg: Message | None, end_group: int | None
             await msg.delete()
         except TelegramBadRequest:
             pass
+        await send_sticker(msg.chat.id, "meh" if job.done == 0 else "party")
         await bot.send_message(msg.chat.id, text, reply_markup=markup,
                                message_effect_id=ui.FX_POOP if job.done == 0 else ui.FX_PARTY)
 
@@ -401,6 +427,7 @@ async def start(m: Message):
     if not can_use(u):
         await m.answer(f"🔒 هذا البوت خاص.\nآيديك: <code>{u.id}</code>")
         return
+    await send_sticker(m.chat.id, "welcome")
     await show_home(m, u, fx=ui.FX_HEART)
 
 

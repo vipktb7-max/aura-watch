@@ -14,8 +14,17 @@ FX_HEART = "5159385139981059251"    # ❤️
 FX_PARTY = "5046509860389126442"    # 🎉
 FX_POOP = "5046589136895476101"     # 💩
 
+# ---- ملصقات متحركة (تُجلب وقت التشغيل من مجموعات رسمية ثابتة) ----
+# المفتاح: (اسم المجموعة ، الإيموجي المطلوب منها)
+STK = {
+    "welcome": ("HotCherry", "👋"),      # ترحيب أول ما تفتح البوت
+    "broom":   ("UtyaDuckFull", "🧹"),   # بدأ التنظيف
+    "party":   ("HotCherry", "🥳"),      # خلص وانشال أعضاء
+    "meh":     ("HotCherry", "😐"),      # خلص بدون ما ينشال أحد
+}
+
 SPINNER = ["◐", "◓", "◑", "◒"]
-LINE = "━━━━━━━━━━━━━━━"
+LINE = "━━━━━━━━━━━━━━━━━━"
 
 TARGETS = {
     "all":     "🌐 الجميع (بدون استثناء)",
@@ -60,17 +69,19 @@ def bar(frac: float, width: int = 14) -> str:
 # ================= الرئيسية =================
 def home(is_owner: bool, words, st):
     text = (
-        "<b>✨ منظّف القروبات</b>\n"
+        "✨ <b>منظّف القروبات</b> ✨\n"
         f"{LINE}\n"
-        f"🔑 كلمات التنظيف: <b>{' ، '.join(escape(w) for w in words) or '—'}</b>\n"
+        "<i>تكتب كلمة بالقروب… والباقي عليّ 🧹</i>\n\n"
+        f"🔑 الكلمات: <b>{' · '.join(escape(w) for w in words) or '—'}</b>\n"
         f"🔢 العدد: <b>{count_label(st['count'])}</b>\n"
-        f"🎯 الهدف: <b>{TARGETS[st['target']]}</b>\n\n"
-        "<blockquote expandable><b>📌 الطريقة</b>\n"
-        "1. ضيف البوت للقروب وارفعه مشرف مع صلاحية <b>حظر المستخدمين</b>\n"
-        "2. اكتب بالقروب وحدة من كلمات التنظيف أو /clean\n"
+        f"🎯 الهدف: <b>{TARGETS[st['target']]}</b>\n"
+        f"⛔ الطريقة: <b>حظر فوري</b>\n\n"
+        "<blockquote expandable><b>📌 كيف أشغّله</b>\n"
+        "1. ضيف البوت للقروب وارفعه <b>مشرف</b> مع صلاحية حظر المستخدمين\n"
+        "2. اكتب بالقروب وحدة من كلمات التنظيف أو <code>/clean</code>\n"
         "   وتقدر تحدد العدد: <code>تنظيف 500</code> أو <code>/clean 500</code>\n"
-        "3. البوت يبدأ على طول 🧹\n\n"
-        "المشرفين ما ينلمسون أبداً 🛡</blockquote>"
+        "3. البوت يحظرهم على طول ⚡\n\n"
+        "🛡 المشرفين ما ينلمسون أبداً</blockquote>"
     )
     rows = [[b("🏘 القروبات", "groups")]]
     if is_owner:
@@ -246,8 +257,8 @@ def progress(job, tick: int, title: str):
         f"<b>{spin} جاري التنظيف...</b>\n{LINE}\n"
         f"👥 {escape(title)}\n"
         f"<code>{bar(frac)}</code> <b>{min(frac, 1) * 100:.0f}%</b>\n\n"
-        f"✅ انشال: <b>{job.done:,}</b>\n"
-        f"⏭ تخطي: <b>{job.skipped:,}</b>   ❌ فشل: <b>{job.failed:,}</b>\n"
+        f"✅ انحظر: <b>{job.done:,}</b>\n"
+        f"⏭ تخطّي: <b>{job.skipped:,}</b>   ❌ فشل: <b>{job.failed:,}</b>\n"
         f"📊 <b>{job.processed:,}</b> / {job.total:,}\n\n"
         f"⚡ <b>{job.speed:.1f}</b> عضو/ث   ⏳ <b>{fmt_time(job.eta)}</b>"
     )
@@ -259,14 +270,15 @@ def progress(job, tick: int, title: str):
 def summary(job, title, private=True):
     import time
     took = fmt_time(time.time() - job.started)
-    head = "⏹ <b>توقف التنظيف</b>" if job.stopped else "🎉 <b>خلص التنظيف!</b>"
+    head = "⏹ <b>توقّف التنظيف</b>" if job.stopped else "🎉 <b>خلص التنظيف!</b>"
+    rate = f"{job.done / max(time.time() - job.started, 0.001):.1f}"
     text = (
         f"{head}\n{LINE}\n"
-        f"👥 <b>{escape(title)}</b>\n"
-        f"✅ انشال: <b>{job.done:,}</b>\n"
-        f"⏭ تخطي: <b>{job.skipped:,}</b>\n"
-        f"❌ فشل: <b>{job.failed:,}</b>\n"
-        f"⏱ المدة: <b>{took}</b>"
+        f"👥 <b>{escape(title)}</b>\n\n"
+        f"✅ انحظر: <b>{job.done:,}</b>\n"
+        f"⏭ تخطّي: <b>{job.skipped:,}</b>   ❌ فشل: <b>{job.failed:,}</b>\n"
+        f"{LINE}\n"
+        f"⏱ المدة: <b>{took}</b>   ⚡ <b>{rate}</b> عضو/ث"
     )
     if job.errors:
         lines = "\n".join(f"• {escape(k)} × {v}" for k, v in list(job.errors.items())[:8])
