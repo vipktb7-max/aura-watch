@@ -75,12 +75,6 @@
     const hole = svg("radialGradient", { id: "holeg", cx: "50%", cy: "40%", r: "60%" }, defs);
     svg("stop", { offset: "0", "stop-color": "#e7d3ae" }, hole);
     svg("stop", { offset: "1", "stop-color": "#b99a6c" }, hole);
-    for (let o = 0; o < N; o++) {
-      const mg = svg("radialGradient", { id: `m${o}`, cx: "35%", cy: "30%", r: "70%" }, defs);
-      svg("stop", { offset: "0", "stop-color": "#ffffff", "stop-opacity": ".9" }, mg);
-      svg("stop", { offset: ".25", "stop-color": COLORS[o] }, mg);
-      svg("stop", { offset: "1", "stop-color": "#000", "stop-opacity": ".85" }, mg);
-    }
     svg("circle", { cx: 0, cy: 0, r: 107, class: "board-bg" }, b);
     svg("circle", { cx: 0, cy: 0, r: N === 6 ? 30 : 33, class: "center-disc" }, b);
     const t = svg("text", { x: 0, y: 0, class: "center-mark", id: "center-card" }, b); t.textContent = "جاكارو";
@@ -127,7 +121,10 @@
     extra = Object.assign({}, extra, { scale: (extra.scale || 1) * k, shadow: (extra.shadow || 1) * k });
     const g = svg("g", { class: "marble-g" }, b);
     svg("ellipse", { cx: x, cy: y + 3.6, rx: 3.6 * (extra.shadow || 1), ry: 1.3 * (extra.shadow || 1), class: "shadow" }, g);
-    const m = svg("circle", { cx: x, cy: y, r: 4.6 * (extra.scale || 1), class: "marble", fill: `url(#m${o})` }, g);
+    // the whole ball in its player's colour, covering the hole; a small shine keeps it round
+    const r = 4.8 * (extra.scale || 1);
+    const m = svg("circle", { cx: x, cy: y, r, class: "marble", fill: COLORS[o] }, g);
+    svg("circle", { cx: x - r * 0.32, cy: y - r * 0.36, r: r * 0.28, class: "marble-shine" }, g);
     return [g, m];
   }
 

@@ -1,0 +1,63 @@
+/* «خمسه»: a green felt board in a wooden frame, a 10 × 10 grid of small cream cards, solid team chips (blue / red),
+   finished lines ringed in gold; the players in a strip above, your hand below. */
+#players { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 4px 6px; }
+#players .pl { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 8px 3px 4px; border-radius: 20px;
+  background: rgb(0 0 0 / 45%); border: 1.5px solid var(--line); max-width: 48%; }
+#players .pl .avatar { width: 28px; height: 28px; font-size: 12px; border-width: 2px; position: relative; }
+#players .pl .ring { inset: -5px; width: 38px; height: 38px; }
+#players .pl.turn { box-shadow: 0 0 12px rgb(233 185 73 / 55%); background: rgb(233 185 73 / 14%); }
+#players .pl .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+#players .pl .name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#players .sit { padding: 6px 10px; font-size: 12px; border: 1.5px dashed; background: rgb(0 0 0 / 30%); border-radius: 20px; }
+
+#board-wrap { flex: 1; display: grid; place-items: center; padding: 4px 6px; min-height: 0; }
+#grid { direction: ltr; display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; width: min(100%, 440px, calc(100svh - 330px));
+  min-width: 280px; aspect-ratio: 1; padding: 6px; border-radius: 12px;
+  background: radial-gradient(circle at 40% 30%, #1f6b46, #0f3d27 75%);
+  border: 5px solid #6b4423; box-shadow: inset 0 0 18px rgb(0 0 0 / 55%), 0 14px 28px rgb(0 0 0 / 55%); }
+.cell { position: relative; border-radius: 3px; background: linear-gradient(#fbf7ec, #efe6cf); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; line-height: 1; cursor: pointer; overflow: hidden; user-select: none;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 40%); font-family: system-ui, sans-serif; }
+.cell .rk { font-weight: 800; font-size: clamp(8px, 2.6vw, 12px); }
+.cell .st { font-size: clamp(8px, 2.6vw, 12px); }
+.cell.red { color: #c8102e; }
+.cell.black { color: #141414; }
+.cell.free { background: radial-gradient(circle, #f6d77a, #d9a63a); }
+.cell.free .star { color: #6b4423; font-size: clamp(10px, 3.4vw, 16px); }
+/* the chip: a solid disc in the team colour over the card */
+.cell .chip-dot { position: absolute; inset: 9%; border-radius: 50%; opacity: 0; transform: scale(.4);
+  transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), opacity .15s; pointer-events: none;
+  box-shadow: inset 0 -2px 3px rgb(0 0 0 / 35%), 0 1px 3px rgb(0 0 0 / 50%); }
+.cell.on .chip-dot { opacity: 1; transform: scale(1); }
+.cell.t0 .chip-dot { background: #2f7ff0; }
+.cell.t1 .chip-dot { background: #e23b3b; }
+.cell.on .chip-dot::after { content: ""; position: absolute; left: 22%; top: 16%; width: 30%; height: 24%; border-radius: 50%;
+  background: rgb(255 255 255 / 45%); }
+/* a finished line: gold ring, can't be taken */
+.cell.lock .chip-dot { box-shadow: 0 0 0 2px #f6d77a, 0 0 8px rgb(246 215 122 / 80%); }
+.cell.lock.free { box-shadow: 0 0 0 2px #f6d77a inset; }
+/* where the selected card can go */
+.cell.target { box-shadow: 0 0 0 2px #ffe17a, 0 0 10px #ffe17a; animation: glow 1s ease-in-out infinite; z-index: 1; }
+.cell.kill { animation: glow 1s ease-in-out infinite; z-index: 1; }
+.cell.kill .chip-dot { box-shadow: 0 0 0 2.5px #fff, 0 0 10px #fff; }
+.cell.look { box-shadow: 0 0 0 2px rgb(255 255 255 / 70%); }
+@keyframes glow { 50% { filter: brightness(1.18); transform: scale(1.06); } }
+/* the last move */
+.cell.last .chip-dot { animation: land .5s ease-out; }
+.cell.last::before { content: ""; position: absolute; inset: 0; border-radius: 3px; box-shadow: 0 0 0 2px #fff inset; z-index: 1; }
+.cell.gone::before { content: "✕"; position: absolute; inset: 0; display: grid; place-items: center; color: rgb(0 0 0 / 35%);
+  font-size: 14px; font-weight: 800; }
+@keyframes land { 0% { transform: scale(1.6); opacity: .3; } 100% { transform: scale(1); opacity: 1; } }
+
+#hand { min-height: 86px; }
+#hand .card { --w: 52px; position: relative; }
+#hand .card.sel { transform: translateY(-18px); box-shadow: 0 0 0 3px var(--gold), 0 6px 16px #0008; z-index: 2; }
+#hand .card.dead { filter: grayscale(.6); }
+#hand .card .dead-tag, #hand .card .jack-tag { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); font-size: 9px;
+  padding: 1px 5px; border-radius: 6px; white-space: nowrap; font-weight: 700; }
+#hand .card .dead-tag { background: #444; color: #fff; }
+#hand .card .jack-tag { background: var(--gold); color: #2a1a00; }
+#moves { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+#moves .swap { background: rgb(233 185 73 / 20%); border: 1px solid rgb(233 185 73 / 60%); padding: 8px 12px; font-size: 13px; }
+#contract { font-size: 13px; }
+@media (max-width: 380px) { #hand .card { --w: 44px; margin: 0 -9px; } }
