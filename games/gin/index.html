@@ -7,8 +7,8 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Reem+Kufi:wght@600;700&display=swap">
-  <link rel="stylesheet" href="../common.css?v=12">
-  <link rel="stylesheet" href="gin.css?v=1">
+  <link rel="stylesheet" href="../common.css?v=15">
+  <link rel="stylesheet" href="gin.css?v=2">
 </head>
 <body class="game-gin">
   <main id="app">
@@ -49,7 +49,7 @@
     </section>
 
     <section id="table">
-      <div class="felt"><div class="felt-mark">Aura</div></div>
+      <div class="felt"><svg class="felt-mark emblem" aria-label="Aura"><use href="#aura-emblem"/></svg></div>
       <div class="seat" data-pos="top"></div>
       <div class="seat" data-pos="bottom"></div>
       <div id="center" hidden>
@@ -99,7 +99,7 @@
     <div id="notice" hidden><span id="notice-text"></span></div>
   </main>
   <script src="../../servers.js"></script>
-  <script src="../common.js?v=23"></script>
+  <script src="../common.js?v=24"></script>
   <script src="../cards.js?v=6"></script>
   <script src="gin.js?v=1"></script>
 </body>

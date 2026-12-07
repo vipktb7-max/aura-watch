@@ -77,7 +77,8 @@
     svg("stop", { offset: "1", "stop-color": "#b99a6c" }, hole);
     svg("circle", { cx: 0, cy: 0, r: 107, class: "board-bg" }, b);
     svg("circle", { cx: 0, cy: 0, r: N === 6 ? 30 : 33, class: "center-disc" }, b);
-    const t = svg("text", { x: 0, y: 0, class: "center-mark", id: "center-card" }, b); t.textContent = "جاكارو";
+    svg("use", { href: "#aura-emblem", x: -24, y: -16, width: 48, height: 32, class: "board-emblem", id: "center-emblem" }, b);
+    svg("text", { x: 0, y: 0, class: "center-mark", id: "center-card" }, b);
     const hr = N === 4 ? 4.2 : RING().hole;
     for (let sq = 0; sq < TRACK(); sq++) {
       const owner = sq % 18 === 0 ? sq / 18 : -1;
@@ -281,7 +282,8 @@
     if (cc) {                                                          // the last card played, in the middle
       const c = G && G.last && G.last.card;
       const suit = c ? C.SUITS[c.slice(-1)] : null;
-      cc.textContent = c ? `${c.slice(0, -1)}${suit[0]}` : "جاكارو";
+      cc.textContent = c ? `${c.slice(0, -1)}${suit[0]}` : "";
+      const em = $("center-emblem"); if (em) em.style.display = c ? "none" : "";   // the emblem until a card is down
       cc.setAttribute("class", `center-mark${c ? " card" : ""}${suit && suit[2] ? " red" : ""}`);
     }
     if (G && G.last && JSON.stringify(G.last) !== lastMove) {

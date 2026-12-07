@@ -12,6 +12,7 @@
 .marble-shine { fill: #fff; opacity: .45; pointer-events: none; }
 .marble.can { stroke: #fff; stroke-width: 1.8; animation: pulse 1s ease-in-out infinite; cursor: pointer; }
 @keyframes pulse { 50% { stroke-width: 3; } }
+#center-emblem { color: rgb(58 36 20 / 55%); }
 .center-mark { font: 700 13px "Reem Kufi", serif; fill: #3a2414; text-anchor: middle; dominant-baseline: middle; }
 .center-mark.card { font: 800 18px system-ui, sans-serif; }
 .center-mark.card.red { fill: #c8102e; }

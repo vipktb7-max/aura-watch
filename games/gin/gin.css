@@ -1,7 +1,7 @@
 /* «هاند»: real cards on a deep green felt, the other player on top, the stock and the pile in the middle, your
    hand below (in the order you keep it). The table frame is common.css. */
 body.game-gin { --felt-a: #1f7a4d; --felt-b: #135c37; --felt-c: #0a3a22; }
-.game-gin .felt-mark { font-family: "Outfit", system-ui, sans-serif; letter-spacing: 2px; opacity: .12; }
+
 
 /* a card's back */
 .gback { --w: 56px; width: var(--w); height: calc(var(--w) * 1.4); border-radius: calc(var(--w) * .09); flex: none;

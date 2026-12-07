@@ -5,6 +5,7 @@
 .frame { fill: #3b2212; }
 .ply { fill: url(#ply); }
 .pocket { fill: #0d0905; stroke: #2a170b; stroke-width: .6; }
+.carrom-emblem { color: rgb(122 42 30 / 45%); }
 .mark { fill: none; stroke: #7a2a1e; stroke-width: .35; }
 .mark-fill { fill: #b3382a; opacity: .8; }
 .piece { stroke: rgb(0 0 0 / 35%); stroke-width: .25; }

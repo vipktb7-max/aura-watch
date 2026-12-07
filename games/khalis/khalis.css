@@ -1,6 +1,6 @@
 /* «خلّصها»: Aura's own colour cards on a night-purple felt. The table frame is common.css. */
 body.game-khalis { --felt-a: #3d2c86; --felt-b: #251a5e; --felt-c: #150e3a; }
-.game-khalis .felt-mark { font-family: "Outfit", system-ui, sans-serif; letter-spacing: 2px; opacity: .12; }
+
 
 .kcard { --w: 56px; position: relative; flex: none; width: var(--w); height: calc(var(--w) * 1.4); border-radius: calc(var(--w) * .1);
   box-shadow: 0 3px 8px rgb(0 0 0 / 40%); }

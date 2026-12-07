@@ -7,6 +7,25 @@
   "use strict";
   const tg = window.Telegram && window.Telegram.WebApp;
   const qs = new URLSearchParams(location.search);
+
+  // the Aura emblem printed on every table (the logo over its name), drawn once and used anywhere with
+  // <use href="#aura-emblem">: on the felt of the card games and in the middle of the boards
+  (function emblem() {
+    const NS = "http://www.w3.org/2000/svg";
+    const s = document.createElementNS(NS, "svg");
+    s.setAttribute("aria-hidden", "true");
+    s.setAttribute("style", "position:absolute;width:0;height:0;overflow:hidden");
+    s.innerHTML =
+      '<symbol id="aura-emblem" viewBox="0 0 120 80">' +
+      '<g transform="translate(36 2)" stroke-linejoin="round" stroke-width="2.2" fill="currentColor" stroke="currentColor">' +
+      '<path d="M3.5 37 L24 3.5 L28.8 11.3 L13.2 37 Z" opacity=".7"/>' +
+      '<path d="M24 3.5 L44.5 37 L34.8 37 L19.2 11.3 Z"/>' +
+      '<path d="M39.5 2 L40.4 4.6 L43 5.5 L40.4 6.4 L39.5 9 L38.6 6.4 L36 5.5 L38.6 4.6 Z" stroke="none"/></g>' +
+      '<path d="M22 50.5 H98" stroke="currentColor" stroke-width=".8" opacity=".55"/>' +
+      '<text x="60" y="72" text-anchor="middle" fill="currentColor" ' +
+      'style="font:600 22px Outfit,system-ui,sans-serif;letter-spacing:5px">AURA</text></symbol>';
+    (document.body || document.documentElement).prepend(s);
+  })();
   const $ = (id) => document.getElementById(id);
   // a drag on the table (aiming in carrom, a card, the board) must not pull the game closed: Telegram's swipe-down
   // to close is turned off while a game is open (Bot API 7.7+)

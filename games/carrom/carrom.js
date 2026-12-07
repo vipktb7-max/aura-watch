@@ -35,7 +35,9 @@
       svg("line", { x1: sx * (H - 10), y1: sy * (H - 10), x2: sx * (H - 4.5), y2: sy * (H - 4.5), class: "mark" }, world);
     }
     svg("circle", { cx: 0, cy: 0, r: 8.5, class: "mark" }, world);
-    svg("circle", { cx: 0, cy: 0, r: 1.6, class: "mark-fill" }, world);
+    svg("use", { href: "#aura-emblem", x: -7.5, y: -5, width: 15, height: 10, class: "board-emblem carrom-emblem",
+      transform: `rotate(${90 * ((G && G.you_side) || 0)})` }, world);           // upright for whoever looks
+
     for (let s = 0; s < 4; s++) {                                      // the four baselines with their end circles
       const gl = svg("g", { transform: `rotate(${90 * s})` }, world);
       for (const dy of [-1.6, 1.6]) svg("line", { x1: -g.base_half, y1: g.base_y + dy, x2: g.base_half, y2: g.base_y + dy, class: "mark" }, gl);
