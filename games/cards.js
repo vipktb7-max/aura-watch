@@ -50,10 +50,17 @@
     const face = r === "K"
       ? `<path d="M42 47c1 8 4 11 8 11s7-3 8-11c-2 3-5 4-8 4s-6-1-8-4Z" fill="#f4efe6" stroke="#555" stroke-width=".6"/>`
       : r === "Q" ? `<path d="M40 38c-3 6-3 14 0 18M60 38c3 6 3 14 0 18" stroke="#6b3b12" stroke-width="2.4" fill="none"/>` : "";
-    return `<rect x="22" y="17" width="56" height="53" fill="#fbf1d2"/>` + hat +
-      `<circle cx="50" cy="44" r="8.5" fill="#f6d4b4" stroke="#333" stroke-width=".7"/>` +
-      `<circle cx="47" cy="43" r="1" fill="#222"/><circle cx="53" cy="43" r="1" fill="#222"/>` +
-      `<path d="M47.5 48q2.5 1.6 5 0" stroke="#a33" stroke-width=".9" fill="none"/>` + face +
+    // the one-eyed jacks (J♥ J♠) look sideways like in a real deck: one eye and the nose to the side
+    // the jack's head is drawn bigger, so its eyes can be counted on a small card
+    const jack = r === "J", profile = jack && (s === "H" || s === "S");
+    const eyes = profile
+      ? `<ellipse cx="54" cy="43" rx="1.5" ry="1.9" fill="#222"/><path d="M58.3 41l3.4 4.3-3.4 1" fill="#f6d4b4" stroke="#333" stroke-width=".7"/>` +
+        `<path d="M52 48.5q2.5 1 4.5-.4" stroke="#a33" stroke-width=".9" fill="none"/>`
+      : `<ellipse cx="46.6" cy="43" rx="1.4" ry="1.8" fill="#222"/><ellipse cx="53.4" cy="43" rx="1.4" ry="1.8" fill="#222"/>` +
+        `<path d="M47.5 48q2.5 1.6 5 0" stroke="#a33" stroke-width=".9" fill="none"/>`;
+    const head = hat + `<circle cx="50" cy="44" r="8.5" fill="#f6d4b4" stroke="#333" stroke-width=".7"/>` + eyes + face;
+    return `<rect x="22" y="17" width="56" height="53" fill="#fbf1d2"/>` +
+      (jack ? `<g transform="translate(50 48) scale(1.5) translate(-50 -48)">${head}</g>` : head) +
       `<path d="M26 70c1-10 9-14 24-14s23 4 24 14Z" fill="${robe}" stroke="#222" stroke-width=".7"/>` +
       `<path d="M36 70 44 57h12l8 13" fill="none" stroke="${GOLD}" stroke-width="3"/>` +
       `<path d="M50 57v13" stroke="${GOLD}" stroke-width="1.6"/>` + pip(s, 29, 25, 0.42);

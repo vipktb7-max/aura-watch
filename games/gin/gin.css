@@ -1,0 +1,71 @@
+/* «هاند»: real cards on a deep green felt, the other player on top, the stock and the pile in the middle, your
+   hand below (in the order you keep it). The table frame is common.css. */
+body.game-gin { --felt-a: #1f7a4d; --felt-b: #135c37; --felt-c: #0a3a22; }
+.game-gin .felt-mark { font-family: "Outfit", system-ui, sans-serif; letter-spacing: 2px; opacity: .12; }
+
+/* a card's back */
+.gback { --w: 56px; width: var(--w); height: calc(var(--w) * 1.4); border-radius: calc(var(--w) * .09); flex: none;
+  background: repeating-linear-gradient(45deg, #7c3aed 0 4px, #6427cf 4px 8px); border: 3px solid #fff;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 40%); position: relative; }
+.gback::after { content: "A"; position: absolute; inset: 0; display: grid; place-items: center; color: rgb(255 255 255 / 55%);
+  font: 800 calc(var(--w) * .42)/1 "Outfit", system-ui, sans-serif; }
+
+/* the middle: the stock (face down) and the pile (its top card) */
+#center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -60%); z-index: 2; display: flex; gap: 34px;
+  align-items: center; direction: ltr; }
+#deck, #pile { position: relative; width: 62px; height: 87px; padding: 0; border: 0; border-radius: 7px; background: none; }
+#deck .gback { --w: 62px; position: absolute; left: 0; top: 0; }
+#deck .gback:nth-child(2) { transform: translate(-2px, -2px); }
+#deck .gback:nth-child(3) { transform: translate(-4px, -4px); }
+#deck-n { position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); font-size: 10px; color: #d4eadc; white-space: nowrap; }
+#pile { border: 2px dashed rgb(255 255 255 / 25%); }
+#pile .card { --w: 62px; position: absolute; left: -2px; top: -2px; }
+#pile .card.under { transform: rotate(-7deg); filter: brightness(.85); }
+#pile .card.land { animation: land .32s cubic-bezier(.2, .9, .3, 1.3) both; }
+@keyframes land { from { transform: scale(1.25) rotate(6deg); } }
+#deck.can, #pile.can { animation: deckglow 1.2s ease-in-out infinite; }
+@keyframes deckglow { 50% { box-shadow: 0 0 0 3px var(--gold), 0 0 22px rgb(233 185 73 / 70%); } }
+.game-gin #center-note { top: calc(50% + 62px); }
+
+.seat .count { min-width: 20px; padding: 0 6px; border-radius: 9px; background: rgb(0 0 0 / 45%); font: 700 11px/18px system-ui, sans-serif;
+  color: #fff; text-align: center; }
+
+/* the buttons above your hand */
+#actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; min-height: 0; padding: 0 6px; }
+#actions button { min-width: 92px; }
+#actions .small { min-width: 0; padding: 8px 12px; font-size: 13px; }
+#actions .knock { background: linear-gradient(180deg, #ffd56b, #e0a82e); color: #2a1a00; font-weight: 800;
+  box-shadow: 0 6px 18px rgb(233 185 73 / 40%); }
+
+/* your hand: it squeezes to fit; a tapped card rises; the card you just drew is ringed */
+.game-gin #hand { gap: 0; min-height: 104px; }
+.game-gin #hand .card { --w: 56px; margin: 0; transition: transform .18s ease, opacity .18s; cursor: pointer; }
+.game-gin #hand .card.sel { transform: translateY(-18px); box-shadow: 0 0 0 3px var(--gold), 0 6px 16px #0008; z-index: 2; }
+.game-gin #hand .card.drawn { box-shadow: 0 0 0 2px #fff, 0 0 14px rgb(255 255 255 / 70%); }
+.game-gin #hand .card.drawn.sel { box-shadow: 0 0 0 3px var(--gold), 0 6px 16px #0008; }
+.game-gin #hand .card.going { transform: translateY(-90px) scale(.9); opacity: 0; pointer-events: none; }
+.game-gin #hand .card.deal { animation: deal .42s cubic-bezier(.2, .8, .3, 1.1) both; }
+
+.card.flyer, .gback.flyer { position: fixed; z-index: 40; left: 0; top: 0; pointer-events: none;
+  transition: transform .38s cubic-bezier(.2, .8, .3, 1); }
+
+/* the hand's result: both hands laid down in their melds */
+#result { position: absolute; inset: 0; z-index: 24; background: rgb(0 0 0 / 55%); display: flex; align-items: flex-end; }
+#result .sheet { max-height: 82%; }
+.res-who { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 13px; }
+.res-who b { color: var(--gold); }
+.res-who .dw { margin-inline-start: auto; opacity: .8; }
+.res-row { display: flex; flex-wrap: wrap; gap: 8px; direction: ltr; justify-content: center; }
+.res-group { display: flex; padding: 3px; border-radius: 8px; background: rgb(255 255 255 / 7%); }
+.res-group.dead { background: rgb(244 63 94 / 16%); box-shadow: inset 0 0 0 1px rgb(244 63 94 / 45%); }
+.res-group .card { --w: 34px; margin-left: -8px; }
+.res-group .card:first-child { margin-left: 0; }
+.res-group .card.laid { box-shadow: 0 0 0 2px #38bdf8; }
+.res-line { margin: 12px 0 8px; text-align: center; font: 700 15px/1.4 "Reem Kufi", system-ui, sans-serif; }
+.res-line.good { color: var(--gold); }
+#result-wait { text-align: center; font-size: 12px; opacity: .7; margin-top: 6px; }
+
+@media (max-width: 380px) {
+  .game-gin #hand .card { --w: 48px; }
+  #center { gap: 26px; }
+}

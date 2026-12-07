@@ -132,8 +132,6 @@
       const e = C.cardEl(c);
       const can = myTurn && (G.targets[c] || []).length > 0;
       if (myTurn) e.classList.add(can ? "legal" : "dim");
-      if (dead.has(c)) { e.classList.add("dead"); e.append(el("span", "dead-tag", "ميته")); }
-      if (TWO_EYED.includes(c) || ONE_EYED.includes(c)) e.append(el("span", "jack-tag", TWO_EYED.includes(c) ? "اي مكان" : "شيل"));
       if (sel === c) e.classList.add("sel");
       e.onclick = () => { sel = sel === c ? null : c; A.haptic(); render(A.st); };
       box.append(e);
@@ -167,8 +165,7 @@
     }
     if (G.stuck) return "ما عندك ولا حركه";
     if (!sel) return "دورك • اختار ورقه";
-    if (TWO_EYED.includes(sel)) return "الولد ابو عينين • حط قطعتك بأي مربع فاضي";
-    if (ONE_EYED.includes(sel)) return (G.targets[sel] || []).length ? "الولد ابو عين • اختار قطعه من الخصم تشيلها" : "ما في قطعه تقدر تشيلها";
+    if (TWO_EYED.includes(sel) || ONE_EYED.includes(sel)) return (G.targets[sel] || []).length ? "اختار مربع" : "ما تقدر تلعبها الحين";
     if ((G.dead || []).includes(sel)) return G.can_swap ? "الورقه ميته ( مربعاتها مليانه ) • بدلها" : "ورقه ميته • بدلت وحده هالدور";
     return "اختار مربعها اللي يلمع";
   }

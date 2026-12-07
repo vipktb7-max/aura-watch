@@ -174,6 +174,12 @@
       pass: (t) => wood(330, t, 0.08), chat: (t) => wood(900, t, 0.05),
       made: (t) => arp(wood, [523, 659, 784, 1046], t, 0.09, 0.09), failed: (t) => arp(wood, [392, 294], t, 0.14, 0.09),
     },
+    gin: {                                                   // cards on felt
+      card: (t) => { felt(t, 0.24); wood(880, t + 0.04, 0.06); },
+      turn: (t) => { wood(523, t, 0.09); wood(784, t + 0.1, 0.07); },
+      pass: (t) => wood(330, t, 0.08), chat: (t) => wood(900, t, 0.05),
+      made: (t) => arp(wood, [523, 659, 784, 1046], t, 0.09, 0.09), failed: (t) => arp(wood, [392, 294], t, 0.14, 0.09),
+    },
     rasm: {                                                  // pencil and paper: soft marimba, a light scratch
       deal: (t) => { noise(t, 0.18, 0.12, 2200, 0.7, 900); kal(587, t + 0.1, 0.05); },
       turn: (t) => { wood(523, t, 0.09); wood(784, t + 0.1, 0.07); }, chat: (t) => wood(880, t, 0.04),
@@ -183,7 +189,7 @@
       tock: (t) => { noise(t, 0.03, 0.3, 1800, 3); pluck(880, t, 0.06, 0.05, "sine"); },
     },
   };
-  const GAME = (location.pathname.match(/\/(hokm|baloot|jackaroo|carrom|khalis|huroof|rasm|khamsa)\//) || [])[1] || "hokm";
+  const GAME = (location.pathname.match(/\/(hokm|baloot|jackaroo|carrom|khalis|huroof|rasm|khamsa|gin)\//) || [])[1] || "hokm";
   const SFX = {
     card: (t) => { noise(t, 0.08, 0.7, 2400, 0.7); tone(180, t, 0.05, "sine", 0.06); },
     deal: (t) => { for (let i = 0; i < 6; i++) noise(t + i * 0.055, 0.05, 0.35, 3200, 0.9); },
@@ -478,7 +484,7 @@
     if (!c.badges.length) badges.append(el("span", "empty", "ما عندك اوسمه للحين • فز واجمعها"));
     for (const [icon, name] of c.badges) { const b = el("span", "badge", icon); b.title = name; b.append(el("small", null, name)); badges.append(b); }
     const per = el("div", "per-game");
-    const NAMES = { hokm: "حكم", baloot: "بلوت", jackaroo: "جاكارو", carrom: "كيرم", khalis: "اونو", huroof: "سمّي", rasm: "ارسم", khamsa: "خمسه" };
+    const NAMES = { hokm: "حكم", baloot: "بلوت", jackaroo: "جاكارو", carrom: "كيرم", khalis: "اونو", huroof: "سمّي", rasm: "ارسم", khamsa: "خمسه", gin: "هاند" };
     for (const k in c.per_game) per.append(el("span", null, `${NAMES[k] || k} ${c.per_game[k].w}/${c.per_game[k].g}`));
     const close = el("button", "ghost wide", "تم"); close.onclick = () => { sheet.hidden = true; };
     box.append(el("div", "sheet-title", "حسابي بالالعاب"), head, bar, stats, el("div", "sub", "الاوسمه"), badges,
