@@ -284,3 +284,11 @@ button:disabled { opacity: .4; cursor: default; }
 @keyframes rvspin { from { transform: rotateY(180deg) scale(.6); } to { transform: none; } }
 .reveal.fade { opacity: 0; transition: opacity .5s ease; }
 .rv-text { font: 700 64px/1 "Reem Kufi", system-ui, sans-serif; color: #2a1a00; }
+
+/* «كمل بـ AI»: how strong the AI plays */
+#levels { position: absolute; inset: 0; z-index: 26; background: rgb(0 0 0 / 55%); display: flex; align-items: flex-end; }
+#levels[hidden] { display: none; }
+.level-pick { display: block; width: 100%; margin-bottom: 8px; padding: 13px 12px; border-radius: 12px;
+  border: 1px solid rgb(233 185 73 / 30%); background: rgb(255 255 255 / 5%); text-align: center;
+  font: 700 16px/1.2 "Reem Kufi", system-ui, sans-serif; color: var(--gold); }
+.level-pick:active { background: rgb(233 185 73 / 15%); }

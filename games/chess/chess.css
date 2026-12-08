@@ -1,0 +1,98 @@
+/* «شطرنج»: a walnut board in a dark frame, the other player above it and you below, each with a clock.
+   The page frame (header, bar, sheets, over screen) is common.css. */
+body.game-chess { --sq-light: #ecd9b4; --sq-dark: #b07f53; --frame-a: #3b2414; --frame-b: #24150b; }
+
+#arena { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+
+/* a player's line: who, what he took, and his clock */
+.player { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 8px; border-radius: 12px;
+  background: rgb(255 255 255 / 5%); border: 1px solid transparent; transition: border-color .2s, background .2s; }
+.player.turn { border-color: rgb(233 185 73 / 55%); background: rgb(233 185 73 / 9%); }
+.player .who { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; }
+.player .who .name { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+.player .side { font-size: 10px; padding: 1px 6px; border-radius: 8px; white-space: nowrap; }
+.player .side.w { background: #f3ead8; color: #2a1a00; }
+.player .side.b { background: #1b1b1f; color: #ddd; border: 1px solid #555; }
+.player .sit { padding: 6px 14px; border-radius: 10px; border: 1px dashed var(--gold); background: none; color: var(--gold); font-weight: 700; }
+.player .sit:disabled { opacity: .6; border-style: dotted; color: var(--hint); border-color: var(--hint); }
+.player .taken { flex: 1; display: flex; align-items: center; flex-wrap: wrap; direction: ltr; justify-content: flex-start; min-width: 0; }
+.player .taken .pc { width: 17px; height: 17px; margin-inline-end: -5px; }
+.player .taken .lead { margin-inline-start: 9px; font-size: 11px; color: var(--hint); }
+
+.clock { flex: none; min-width: 66px; padding: 5px 9px; border-radius: 9px; text-align: center; direction: ltr;
+  font: 700 17px/1 "Outfit", system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  background: rgb(0 0 0 / 40%); color: #9aa0b8; transition: background .2s, color .2s; }
+.clock.run { background: #f3ead8; color: #1a1205; box-shadow: 0 0 0 2px var(--gold); }
+.clock.low { color: #ff6b6b; }
+.clock.run.low { background: #ffe1e1; color: #b3001b; box-shadow: 0 0 0 2px #ff4d4d; animation: lowpulse 1s ease-in-out infinite; }
+@keyframes lowpulse { 50% { box-shadow: 0 0 0 2px #ff4d4d, 0 0 14px rgb(255 77 77 / 60%); } }
+
+/* the board in its frame */
+#frame { padding: 9px 9px 4px; border-radius: 10px; direction: ltr;
+  background: linear-gradient(135deg, var(--frame-a), var(--frame-b));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%), 0 10px 28px rgb(0 0 0 / 55%); }
+#board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); aspect-ratio: 1; width: 100%; max-width: min(520px, 62vh);
+  margin: 0 auto; border-radius: 3px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 50%); }
+.sq { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; }
+.sq.light { background: var(--sq-light); }
+.sq.dark { background: var(--sq-dark); }
+.sq.light::before, .sq.dark::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .08;
+  background: repeating-linear-gradient(100deg, #000 0 1px, transparent 1px 7px); }
+.sq.last::after { content: ""; position: absolute; inset: 0; background: rgb(255 214 64 / 38%); pointer-events: none; }
+.sq.sel::after { content: ""; position: absolute; inset: 0; background: rgb(110 190 90 / 50%); pointer-events: none; }
+.sq.check { background: radial-gradient(circle, #ff3b3b 0, #e02020 35%, rgb(200 0 0 / 0) 75%), var(--sq-dark); }
+.sq.light.check { background: radial-gradient(circle, #ff3b3b 0, #e02020 35%, rgb(200 0 0 / 0) 75%), var(--sq-light); }
+.sq .rk, .sq .fl { position: absolute; font: 700 9px/1 "Outfit", system-ui, sans-serif; font-style: normal; pointer-events: none; z-index: 1; }
+.sq .rk { top: 2px; left: 3px; }
+.sq .fl { bottom: 2px; right: 3px; }
+.sq.light .rk, .sq.light .fl { color: var(--sq-dark); }
+.sq.dark .rk, .sq.dark .fl { color: var(--sq-light); }
+
+/* the Aura plaque on the frame, inlaid in gold */
+.plaque { display: flex; align-items: center; justify-content: center; gap: 6px; height: 22px; margin-top: 3px; }
+.plaque svg { width: 19px; height: 16px; filter: drop-shadow(0 1px 0 rgb(0 0 0 / 60%)); }
+.plaque span { font: 600 13px/1 "Outfit", system-ui, sans-serif; letter-spacing: 3px; text-transform: uppercase;
+  background: linear-gradient(180deg, #fff1c4, #e9b949 55%, #a8761c); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 70%)); }
+
+/* the pieces */
+.pc { width: 88%; height: 88%; position: relative; z-index: 2; transition: transform .22s cubic-bezier(.2, .8, .3, 1); pointer-events: none; }
+.pc g { stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.4; }
+.pc.w g { fill: #fbf6ea; stroke: #2a1d10; filter: drop-shadow(0 1.5px 1px rgb(0 0 0 / 45%)); }
+.pc.b g { fill: #2a2622; stroke: #0b0907; filter: drop-shadow(0 1.5px 1px rgb(0 0 0 / 55%)); }
+.pc .ln { fill: none; stroke-width: 1.1; }
+.pc.w .ln { stroke: #8a7354; }
+.pc.b .ln { stroke: #7d7266; }
+.pc.w .eye { fill: #2a1d10; stroke: none; }
+.pc.b .eye { fill: #e9dcc6; stroke: none; }
+.pc.lift { z-index: 9; transition: none; filter: drop-shadow(0 8px 6px rgb(0 0 0 / 45%)); }
+#board.live .sq { cursor: pointer; }
+
+/* the moves as written */
+#moves { display: flex; gap: 4px; align-items: center; overflow-x: auto; white-space: nowrap; margin-top: 8px; padding: 6px 8px;
+  border-radius: 10px; background: rgb(0 0 0 / 28%); font: 600 12px/1 "Outfit", system-ui, sans-serif; scrollbar-width: none; }
+#moves::-webkit-scrollbar { display: none; }
+#moves .mn { color: var(--hint); font-weight: 600; margin-inline-start: 6px; }
+#moves .mv { padding: 3px 5px; border-radius: 5px; color: #e5e7f2; }
+#moves .mv.now { background: rgb(233 185 73 / 25%); color: var(--gold); }
+
+#actions { display: flex; justify-content: center; gap: 10px; margin-top: 8px; }
+#actions button[hidden] { display: none; }
+#offer-bar { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 12px;
+  background: rgb(233 185 73 / 14%); border: 1px solid rgb(233 185 73 / 45%); font-size: 13px; }
+#offer-bar[hidden], #offer-bar button[hidden] { display: none; }
+
+/* choosing what a pawn becomes */
+#promo { position: fixed; inset: 0; z-index: 40; display: grid; place-items: end center; background: rgb(0 0 0 / 55%); }
+#promo[hidden] { display: none; }
+#promo-row { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
+.promo-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 70px; padding: 8px 4px; border-radius: 12px;
+  border: 1px solid rgb(233 185 73 / 40%); background: linear-gradient(var(--sq-light), #d9c08f); color: #2a1a00; font-size: 11px; font-weight: 700; }
+.promo-pick .pc { width: 46px; height: 46px; }
+
+@media (max-height: 640px) {
+  .player { min-height: 34px; padding: 2px 6px; }
+  #board { max-width: min(520px, 56vh); }
+  .clock { font-size: 15px; min-width: 58px; }
+}

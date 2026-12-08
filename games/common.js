@@ -199,6 +199,15 @@
       pass: (t) => wood(330, t, 0.08), chat: (t) => wood(900, t, 0.05),
       made: (t) => arp(wood, [523, 659, 784, 1046], t, 0.09, 0.09), failed: (t) => arp(wood, [392, 294], t, 0.14, 0.09),
     },
+    chess: {                                                 // wooden pieces on a wooden board
+      move: (t) => { wood(420, t, 0.12); noise(t, 0.04, 0.2, 1400, 1.5); },
+      capture: (t) => { wood(300, t, 0.14); wood(520, t + 0.05, 0.08); noise(t, 0.06, 0.28, 900, 1.2); },
+      check: (t) => { wood(660, t, 0.1); wood(990, t + 0.08, 0.08); },
+      castle: (t) => { wood(420, t, 0.1); wood(460, t + 0.12, 0.1); },
+      turn: (t) => wood(523, t, 0.06), chat: (t) => wood(900, t, 0.05), pass: (t) => wood(330, t, 0.08),
+      made: (t) => arp(wood, [523, 659, 784, 1046], t, 0.09, 0.09), failed: (t) => arp(wood, [392, 294], t, 0.14, 0.09),
+      tick: (t) => { noise(t, 0.025, 0.22, 2600, 3); pluck(1300, t, 0.03, 0.025, "sine"); },
+    },
     rasm: {                                                  // pencil and paper: soft marimba, a light scratch
       deal: (t) => { noise(t, 0.18, 0.12, 2200, 0.7, 900); kal(587, t + 0.1, 0.05); },
       turn: (t) => { wood(523, t, 0.09); wood(784, t + 0.1, 0.07); }, chat: (t) => wood(880, t, 0.04),
@@ -208,7 +217,7 @@
       tock: (t) => { noise(t, 0.03, 0.3, 1800, 3); pluck(880, t, 0.06, 0.05, "sine"); },
     },
   };
-  const GAME = (location.pathname.match(/\/(hokm|baloot|jackaroo|carrom|khalis|huroof|rasm|khamsa|gin)\//) || [])[1] || "hokm";
+  const GAME = (location.pathname.match(/\/(hokm|baloot|jackaroo|carrom|khalis|huroof|rasm|khamsa|gin|chess)\//) || [])[1] || "hokm";
   const SFX = {
     card: (t) => { noise(t, 0.08, 0.7, 2400, 0.7); tone(180, t, 0.05, "sine", 0.06); },
     deal: (t) => { for (let i = 0; i < 6; i++) noise(t + i * 0.055, 0.05, 0.35, 3200, 0.9); },
@@ -371,7 +380,22 @@
   // two or three people: the empty seats go to the AI (one alone can't)
   const fillBtn = el("button", "primary", ""); fillBtn.id = "fill"; fillBtn.hidden = true;
   document.getElementById("app").append(fillBtn);
-  fillBtn.onclick = () => { haptic("medium"); send({ t: "fill" }); };
+  // «كمل بـ AI» asks how strong the AI should be first
+  const LEVELS = [["beginner", "لاعب مبتدئ"], ["normal", "لاعب عادي"], ["pro", "لاعب محترف"], ["legend", "لاعب اسطوري"]];
+  const levelBox = el("section", null); levelBox.id = "levels"; levelBox.hidden = true;
+  const levelSheet = el("div", "sheet");
+  levelSheet.append(el("div", "sheet-title", "اختار مستوى الـ AI"));
+  for (const [k, name] of LEVELS) {
+    const b = el("button", "level-pick", name);
+    b.onclick = () => { haptic("medium"); levelBox.hidden = true; send({ t: "fill", level: k }); };
+    levelSheet.append(b);
+  }
+  const levelCancel = el("button", "ghost wide", "الغاء");
+  levelCancel.onclick = () => { levelBox.hidden = true; };
+  levelSheet.append(levelCancel); levelBox.append(levelSheet);
+  levelBox.onclick = (e) => { if (e.target === levelBox) levelBox.hidden = true; };
+  document.getElementById("app").append(levelBox);
+  fillBtn.onclick = () => { haptic(); levelBox.hidden = false; };
   function renderFill() {
     const st = A.st, empty = (st.seats || []).filter((x) => !x).length;
     fillBtn.hidden = !st.can_fill;
@@ -460,13 +484,13 @@
     $("over").hidden = true;
     if (G && G.phase === "over" && st.solo) {
       $("over").hidden = false;
-      const mine = G.winner === st.you, q = st.series || [];
-      $("over-text").textContent = mine ? "فزت! 🎉" : `فاز ${seatName(G.winner)}`;
-      $("over-score").textContent = G.scores.map((v, i) => `${seatName(i)} ${v}`).join(" • ");
+      const mine = G.winner === st.you, q = st.series || [], draw = G.winner == null;
+      $("over-text").textContent = draw ? "تعادل 🤝" : mine ? "فزت! 🎉" : `فاز ${seatName(G.winner)}`;
+      $("over-score").textContent = game.overLine ? game.overLine(st) : G.scores.map((v, i) => `${seatName(i)} ${v}`).join(" • ");
       $("over-series").textContent = `الفوز بهالغرفه ↤︎ ${G.scores.map((v, i) => `${seatName(i)} ${q[i] || 0}`).join(" • ")}`;
       $("again").hidden = st.you == null || st.closed;
       const key = `${st.room}.${q.join("-")}`;
-      if (A.ready && key !== overSound) sfx(st.you == null || mine ? "win" : "lose");
+      if (A.ready && key !== overSound) sfx(st.you == null || mine ? "win" : draw ? "pass" : "lose");
       overSound = key;
     } else if (G && G.phase === "over") {
       $("over").hidden = false;
@@ -503,7 +527,7 @@
     if (!c.badges.length) badges.append(el("span", "empty", "ما عندك اوسمه للحين • فز واجمعها"));
     for (const [icon, name] of c.badges) { const b = el("span", "badge", icon); b.title = name; b.append(el("small", null, name)); badges.append(b); }
     const per = el("div", "per-game");
-    const NAMES = { hokm: "حكم", baloot: "بلوت", jackaroo: "جاكارو", carrom: "كيرم", khalis: "اونو", huroof: "سمّي", rasm: "ارسم", khamsa: "خمسه", gin: "هاند" };
+    const NAMES = { hokm: "حكم", baloot: "بلوت", jackaroo: "جاكارو", carrom: "كيرم", khalis: "اونو", huroof: "سمّي", rasm: "ارسم", khamsa: "خمسه", gin: "هاند", chess: "شطرنج" };
     for (const k in c.per_game) per.append(el("span", null, `${NAMES[k] || k} ${c.per_game[k].w}/${c.per_game[k].g}`));
     const close = el("button", "ghost wide", "تم"); close.onclick = () => { sheet.hidden = true; };
     box.append(el("div", "sheet-title", "حسابي بالالعاب"), head, bar, stats, el("div", "sub", "الاوسمه"), badges,
@@ -559,13 +583,13 @@
           ws.onclose = null;
           return notice(m.why === "room" ? "هذي اللعبه انتهت" : "افتح اللعبه من زر البوت في القروب");
         }
+        if (game && game.error) game.error(m);
         return toast(m.why, 1800);
       }
       if (m.t === "state") { if (!$("notice").hidden) notice(""); clearTimeout(slowTimer); A.st = m; A.busy = false; render(); }
       if (m.t === "profile") showProfile(m);
       if (m.t === "chat") onChat(m);
       if (m.t === "voice") onVoice(m);
-      if ((m.t === "ink" || m.t === "ink_all") && game && game.message) game.message(m);   // «ارسم»: the drawing
       if ((m.t === "ink" || m.t === "ink_all") && game && game.message) game.message(m);   // «ارسم»: the drawing
     };
     ws.onclose = () => { notice("انقطع الاتصال… يرجع بروحه"); setTimeout(connect, retry); retry = Math.min(retry * 2, 8000); };

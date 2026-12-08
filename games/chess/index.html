@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>لعبة شطرنج</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Reem+Kufi:wght@600;700&display=swap">
+  <link rel="stylesheet" href="../common.css?v=17">
+  <link rel="stylesheet" href="chess.css?v=2">
+</head>
+<body class="game-chess">
+  <main id="app">
+    <header id="top">
+      <div class="brand" aria-label="Aura">
+        <svg class="mark" viewBox="0 0 48 40" aria-hidden="true">
+          <defs>
+            <linearGradient id="ag" x1="0" y1="0" x2=".7" y2="1">
+              <stop offset="0" stop-color="#e9ddff"/><stop offset=".35" stop-color="#a78bfa"/><stop offset="1" stop-color="#7c3aed"/>
+            </linearGradient>
+            <linearGradient id="ag2" x1="1" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#4c1d95"/>
+            </linearGradient>
+          </defs>
+          <g stroke-linejoin="round" stroke-width="2.2">
+            <path d="M3.5 37 L24 3.5 L28.8 11.3 L13.2 37 Z" fill="url(#ag2)" stroke="url(#ag2)"/>
+            <path d="M24 3.5 L44.5 37 L34.8 37 L19.2 11.3 Z" fill="url(#ag)" stroke="url(#ag)"/>
+          </g>
+          <path d="M39.5 2 L40.4 4.6 L43 5.5 L40.4 6.4 L39.5 9 L38.6 6.4 L36 5.5 L38.6 4.6 Z" fill="#f3e8ff"/>
+        </svg>
+        <span class="word">Aura</span>
+      </div>
+      <div class="game-name">شطرنج</div>
+      <button id="eye" class="eye" aria-label="المتفرجين">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.2A4.2 4.2 0 1 1 12 7.8a4.2 4.2 0 0 1 0 8.4Zm0-2.4a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"/></svg>
+        <b id="eye-n">0</b>
+      </button>
+    </header>
+    <div class="sadu" aria-hidden="true"></div>
+
+    <section id="bar">
+      <div class="team t0"><span class="tn" id="tn0">انت</span><b id="s0">0</b><span class="qiyam">فوز <i id="q0">0</i></span></div>
+      <div id="mid">
+        <div id="contract">—</div>
+        <div id="target">10 دقايق لكل لاعب</div>
+      </div>
+      <div class="team t1"><span class="tn" id="tn1">—</span><b id="s1">0</b><span class="qiyam">فوز <i id="q1">0</i></span></div>
+    </section>
+
+    <section id="arena">
+      <div class="player" id="p-them">
+        <div class="who"></div>
+        <div class="taken"></div>
+        <div class="clock" id="clock-them">10:00</div>
+      </div>
+      <div id="frame">
+        <div id="board" aria-label="الرقعه"></div>
+        <div class="plaque" aria-hidden="true">
+          <svg viewBox="0 0 48 40"><g stroke-linejoin="round" stroke-width="2.2">
+            <path d="M3.5 37 L24 3.5 L28.8 11.3 L13.2 37 Z" fill="url(#pq2)" stroke="url(#pq2)"/>
+            <path d="M24 3.5 L44.5 37 L34.8 37 L19.2 11.3 Z" fill="url(#pq)" stroke="url(#pq)"/></g>
+            <path d="M39.5 2 L40.4 4.6 L43 5.5 L40.4 6.4 L39.5 9 L38.6 6.4 L36 5.5 L38.6 4.6 Z" fill="#fff4d6"/>
+            <defs><linearGradient id="pq" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".45" stop-color="#e9b949"/><stop offset="1" stop-color="#a8761c"/></linearGradient>
+            <linearGradient id="pq2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8902a"/><stop offset="1" stop-color="#7a5212"/></linearGradient></defs>
+          </svg><span>Aura</span>
+        </div>
+      </div>
+      <div class="player" id="p-me">
+        <div class="who"></div>
+        <div class="taken"></div>
+        <div class="clock" id="clock-me">10:00</div>
+      </div>
+    </section>
+
+    <div id="offer-bar" hidden>
+      <span id="offer-text"></span>
+      <button id="offer-yes" class="primary small">اقبل</button>
+      <button id="offer-no" class="ghost small">ارفض</button>
+    </div>
+    <div id="moves" dir="ltr"></div>
+    <div id="actions">
+      <button id="draw" class="ghost small" hidden>🤝 اعرض تعادل</button>
+      <button id="resign" class="ghost small" hidden>🏳️ استسلام</button>
+    </div>
+    <div id="me-line"></div>
+    <div id="toast" hidden></div>
+
+    <section id="promo" hidden>
+      <div class="sheet">
+        <div class="sheet-title">رقّي الجندي الى</div>
+        <div id="promo-row"></div>
+        <button id="promo-cancel" class="ghost wide">الغاء</button>
+      </div>
+    </section>
+
+    <section id="over" hidden>
+      <div class="trophy">🏆</div>
+      <div id="over-text"></div>
+      <div id="over-score"></div>
+      <div id="over-series"></div>
+      <button id="again" class="primary">نعيدها</button>
+      <button id="over-close" class="ghost">رجوع للقروب</button>
+    </section>
+
+    <section id="watchers" hidden>
+      <div class="sheet">
+        <div class="sheet-title">المتفرجين</div>
+        <div id="watch-list"></div>
+        <button id="watch-close" class="ghost wide">تم</button>
+      </div>
+    </section>
+
+    <div id="notice" hidden><span id="notice-text"></span></div>
+  </main>
+  <script src="../../servers.js"></script>
+  <script src="../common.js?v=27"></script>
+  <script src="chess.js?v=2"></script>
+</body>
+</html>
