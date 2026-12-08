@@ -1,6 +1,6 @@
 /* «جاكارو»: like the real board: a round black disc, holes cut through to light wood, a cross of four arms,
    glass marbles in four colours, a light circle in the middle for the cards; the Sadu band above. */
-#board-wrap { position: relative; flex: 1; min-height: 300px; display: grid; place-items: center; }
+#board-wrap { position: relative; flex: 1; min-height: 260px; display: grid; place-items: center; }
 #board { width: min(100%, 420px); aspect-ratio: 1; filter: drop-shadow(0 16px 30px rgb(0 0 0 / 55%)); }
 .board-bg { fill: url(#sheen); stroke: #000; stroke-width: 2; }
 .center-disc { fill: url(#holeg); stroke: rgb(0 0 0 / 50%); stroke-width: 1.5; }
@@ -31,7 +31,8 @@
 #center-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
   font-size: 12px; color: #fff; text-shadow: 0 1px 3px #000; max-width: 40%; }
 /* the side players stand beside the board, stacked, so no hole is covered */
-#board { width: min(calc(100% - 96px), 400px); }
+#board { width: min(calc(100% - 96px), 400px, calc(var(--app-h, 100dvh) * .52)); }
+@supports (container-type: size) { #board-wrap { container-type: size; } #board { width: min(calc(100cqw - 96px), 400px, 100cqh); } }
 .chip.side { flex-direction: column; gap: 3px; padding: 6px 4px; border-radius: 14px; max-width: 52px; text-align: center; }
 .chip.side .name { max-width: 50px; font-size: 10px; white-space: normal; line-height: 1.2; }
 .chip .sit { border: 1px dashed; }

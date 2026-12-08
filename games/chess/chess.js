@@ -244,7 +244,20 @@
         if (e.check && G.turn === st.you) { A.haptic("heavy"); A.toast(e.san.endsWith("#") ? "كش مات" : "كش ملك!", 1200); }
       } else if (e.k === "offer" && e.seat !== st.you) { A.sfx("turn"); A.haptic("medium"); }
       else if (e.k === "refuse" && e.seat !== st.you && st.you != null) A.toast("رفض التعادل", 1500);
+      else if (e.k === "say") say(st, e.seat, e.text);
     }
+  }
+
+  // the AI talking: a speech bubble by its name for a few seconds
+  function say(st, seat, text) {
+    const me = st.you == null ? 0 : st.you, box = $(seat === me ? "p-me" : "p-them");
+    let b = box.querySelector(".say");
+    if (!b) { b = el("div", "say"); box.append(b); }
+    b.textContent = text;
+    b.classList.remove("show"); void b.offsetWidth; b.classList.add("show");
+    clearTimeout(b.hideAt);
+    b.hideAt = setTimeout(() => b.classList.remove("show"), Math.min(7000, 2600 + text.length * 70));
+    A.sfx("chat");
   }
 
   // ---------------------------------------------------------------- the moves, as written
@@ -315,6 +328,7 @@
     board(st);
     moves(st);
     controls(st);
+    fit();
     if (G && G.phase === "play" && G.turn === st.you) {
       const key = `${G.move_no}`;
       if (key !== lastBuzz) { lastBuzz = key; A.haptic("light"); }
@@ -323,6 +337,24 @@
 
   // the table said no (not a move the rules allow): the piece goes back
   function error() { if (pending) { pending = null; A.busy = false; sel = null; rerender(); } }
+
+  // the board as big as the screen allows: the arena gets what the page leaves, minus the two player lines
+  function fit() {
+    const ar = $("arena"), fr = $("frame"), b = $("board");
+    if (!ar || !ar.clientHeight) return;
+    const cs = getComputedStyle(fr), gap = parseFloat(getComputedStyle(ar).rowGap) || 0;
+    const padV = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), padH = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const plaque = fr.querySelector(".plaque"), pl = plaque ? plaque.offsetHeight + 3 : 0;
+    const h = ar.clientHeight - $("p-them").offsetHeight - $("p-me").offsetHeight - 2 * gap - padV - pl;
+    let s = Math.floor(Math.max(150, Math.min(ar.clientWidth - padH, h, 520)));
+    b.style.width = b.style.height = `${s}px`;
+    // whatever still doesn't fit (bigger fonts, a taller player line on this phone) comes off the board too
+    const app = $("app"), over = app.scrollHeight - app.clientHeight;
+    if (over > 0) { s = Math.floor(Math.max(150, s - over)); b.style.width = b.style.height = `${s}px`; }
+  }
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => fit()); for (const id of ["arena", "p-them", "p-me", "tools"]) ro.observe($(id)); }
+  window.addEventListener("resize", fit);
+  fit();
 
   A.start({ render, phrases, overLine, error });
 })();

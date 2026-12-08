@@ -7,8 +7,8 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Reem+Kufi:wght@600;700&display=swap">
-  <link rel="stylesheet" href="../common.css?v=17">
-  <link rel="stylesheet" href="chess.css?v=3">
+  <link rel="stylesheet" href="../common.css?v=19">
+  <link rel="stylesheet" href="chess.css?v=7">
 </head>
 <body class="game-chess">
   <main id="app">
@@ -78,10 +78,12 @@
       <button id="offer-yes" class="primary small">اقبل</button>
       <button id="offer-no" class="ghost small">ارفض</button>
     </div>
-    <div id="moves" dir="ltr"></div>
-    <div id="actions">
-      <button id="draw" class="ghost small" hidden>🤝 اعرض تعادل</button>
-      <button id="resign" class="ghost small" hidden>🏳️ استسلام</button>
+    <div id="tools">
+      <div id="moves" dir="ltr"></div>
+      <div id="actions">
+        <button id="draw" class="ghost small" hidden>🤝 تعادل</button>
+        <button id="resign" class="ghost small" hidden>🏳️ استسلام</button>
+      </div>
     </div>
     <div id="me-line"></div>
     <div id="toast" hidden></div>
@@ -114,7 +116,7 @@
     <div id="notice" hidden><span id="notice-text"></span></div>
   </main>
   <script src="../../servers.js"></script>
-  <script src="../common.js?v=27"></script>
-  <script src="chess.js?v=3"></script>
+  <script src="../common.js?v=28"></script>
+  <script src="chess.js?v=7"></script>
 </body>
 </html>

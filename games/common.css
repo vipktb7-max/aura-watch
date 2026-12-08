@@ -16,12 +16,17 @@
 [hidden] { display: none !important; }
 html { background: var(--bg); }
 html, body { margin: 0; color: var(--text); height: 100%; overflow: hidden; overscroll-behavior: none; }
+/* the page is as tall as what is really seen: Telegram may show only the top of a mini app (the rest stays below the
+   screen), so the visible height it reports wins over the window's; elsewhere the dynamic viewport height */
+html, body { height: 100dvh; height: var(--app-h, var(--tg-viewport-stable-height, 100dvh)); }
 body {
   font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
   -webkit-tap-highlight-color: transparent; user-select: none;
   background: radial-gradient(60% 150px at 50% 0, rgb(124 58 237 / 28%), transparent 75%), var(--bg);
 }
-#app { position: relative; max-width: 560px; height: 100%; margin: 0 auto; padding: 8px 12px 6px;
+#app { position: relative; max-width: 560px; height: 100%; margin: 0 auto; box-sizing: border-box;
+  padding: max(8px, var(--tg-content-safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
+           calc(6px + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px))) max(12px, env(safe-area-inset-left, 0px));
   display: flex; flex-direction: column; gap: 6px; }
 button { font: inherit; border: 0; border-radius: 12px; padding: 10px 14px; color: #fff; cursor: pointer; }
 button:disabled { opacity: .4; cursor: default; }
@@ -148,7 +153,11 @@ button:disabled { opacity: .4; cursor: default; }
 #hand .card.going { transform: translateY(-90px) scale(.9); opacity: 0; pointer-events: none; }
 #hand .card.deal { animation: deal .42s cubic-bezier(.2, .8, .3, 1.1) both; }
 @keyframes deal { from { transform: translateY(-160px) rotate(-14deg) scale(.6); opacity: 0; } }
-#me-line { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--hint); min-height: 30px; }
+/* your line with the dock stays on screen in every game: if a table is ever taller than the phone, the page scrolls under it */
+#app { overflow-y: auto; scrollbar-width: none; }
+#app::-webkit-scrollbar { display: none; }
+#me-line { flex: none; position: sticky; bottom: 0; z-index: 6; margin-top: auto; background: var(--bg);
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--hint); min-height: 30px; }
 #me-who { display: flex; align-items: center; gap: 6px; min-width: 0; }
 #me-who .me-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
 #me-line img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }

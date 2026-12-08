@@ -30,6 +30,16 @@
   // a drag on the table (aiming in carrom, a card, the board) must not pull the game closed: Telegram's swipe-down
   // to close is turned off while a game is open (Bot API 7.7+)
   if (tg) { try { if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) { /* old Telegram */ } }
+  // the page follows the height really seen (Telegram's visible area, or the window), on every phone, tablet and computer
+  function sizePage() {
+    const v = tg && tg.viewportStableHeight > 100 ? tg.viewportStableHeight : 0;
+    const h = Math.round(v ? Math.min(v, window.innerHeight) : window.innerHeight);
+    if (h > 100) document.documentElement.style.setProperty("--app-h", `${h}px`);
+  }
+  sizePage();
+  window.addEventListener("resize", sizePage);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", sizePage);
+  if (tg) { try { tg.onEvent("viewportChanged", sizePage); } catch (e) { /* old Telegram */ } }
   if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("#0b0d18"); tg.setBackgroundColor("#0b0d18"); } catch (e) { /* old */ } }
 
   // «g-<room>»: the room (an old button's «_…» tail is ignored); the games server's fixed address comes from
