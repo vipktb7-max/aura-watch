@@ -40,6 +40,10 @@ body.game-chess { --sq-light: #ecd9b4; --sq-dark: #b07f53; --frame-a: #3b2414; -
 .sq.light::before, .sq.dark::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .08;
   background: repeating-linear-gradient(100deg, #000 0 1px, transparent 1px 7px); }
 .sq.last::after { content: ""; position: absolute; inset: 0; background: rgb(255 214 64 / 38%); pointer-events: none; }
+.sq.dot::before, .sq.light.dot::before, .sq.dark.dot::before { content: ""; position: absolute; inset: 35%; border-radius: 50%;
+  background: rgb(20 20 20 / 34%); opacity: 1; z-index: 2; pointer-events: none; }
+.sq.cap::before, .sq.light.cap::before, .sq.dark.cap::before { content: ""; position: absolute; inset: 4%; border-radius: 50%;
+  border: 4px solid rgb(20 20 20 / 30%); background: none; opacity: 1; z-index: 2; pointer-events: none; }
 .sq.sel::after { content: ""; position: absolute; inset: 0; background: rgb(110 190 90 / 50%); pointer-events: none; }
 .sq.check { background: radial-gradient(circle, #ff3b3b 0, #e02020 35%, rgb(200 0 0 / 0) 75%), var(--sq-dark); }
 .sq.light.check { background: radial-gradient(circle, #ff3b3b 0, #e02020 35%, rgb(200 0 0 / 0) 75%), var(--sq-light); }

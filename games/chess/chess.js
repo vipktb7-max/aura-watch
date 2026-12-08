@@ -57,6 +57,8 @@
         if (G && G.last && (G.last[0] === cell.dataset.sq || G.last[1] === cell.dataset.sq)) cell.classList.add("last");
         if (G && G.check === cell.dataset.sq) cell.classList.add("check");
         if (sel === cell.dataset.sq) cell.classList.add("sel");
+        if (sel && !pending && G && (G.legal || {})[sel] && G.legal[sel].includes(cell.dataset.sq))
+          cell.classList.add(b[i] !== "." || (b[idxOf(sel)].toLowerCase() === "p" && cell.dataset.sq[0] !== sel[0]) ? "cap" : "dot");
         if (col === 0) cell.append(el("i", "rk", String(rank + 1)));
         if (row === 7) cell.append(el("i", "fl", FILES[file]));
         if (b[i] !== ".") { cell.insertAdjacentHTML("beforeend", pieceSvg(b[i])); cell.lastChild.dataset.p = b[i]; }
@@ -82,6 +84,17 @@
     requestAnimationFrame(() => requestAnimationFrame(() => { pc.style.transition = ""; pc.style.transform = ""; }));
   }
   const cellOf = (n) => $("board").querySelector(`.sq[data-sq="${n}"]`);
+  // a small dot on every square the picked piece may step to, a ring on what it may take
+  function showDots(from) {
+    const G = A.st && A.st.game;
+    for (const c of $("board").querySelectorAll(".sq.dot, .sq.cap, .sq.sel")) c.classList.remove("dot", "cap", "sel");
+    const c0 = cellOf(from); if (c0) c0.classList.add("sel");
+    const p = G.board[idxOf(from)];
+    for (const to of (G.legal || {})[from] || []) {
+      const c = cellOf(to);
+      if (c) c.classList.add(G.board[idxOf(to)] !== "." || (p.toLowerCase() === "p" && to[0] !== from[0]) ? "cap" : "dot");
+    }
+  }
 
   // ---------------------------------------------------------------- moving: tap-tap or drag
   function canMove() {
@@ -93,6 +106,7 @@
     sel = null;
     if (from === to || !isMine(G, p)) { rerender(); return; }
     if (isMine(G, b[idxOf(to)])) { sel = to; A.haptic(); rerender(); return; }   // another of your own: pick it
+    if (!((G.legal || {})[from] || []).includes(to)) { A.haptic("light"); rerender(); return; }   // no dot there
     const last = p === "P" ? "8" : p === "p" ? "1" : null;
     if (last && to[1] === last && Math.abs(FILES.indexOf(to[0]) - FILES.indexOf(from[0])) <= 1) return askPromo(from, to);
     send(from, to, "");
@@ -128,6 +142,7 @@
     const pc = cell.querySelector(".pc");
     sel = at;
     cell.classList.add("sel");
+    showDots(at);
     A.haptic();
     drag = { from: at, pc, x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
     try { box.setPointerCapture(e.pointerId); } catch (err) { /* old browsers */ }
