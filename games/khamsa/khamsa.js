@@ -1,5 +1,6 @@
 // «خمسه»: a 10 × 10 board of small cards (every card but the jacks, twice) with four free corners. Tap a card in
-// your hand: its squares light up; tap one to put your team's chip there. Five in a row is a line; two lines win.
+// your hand: its squares light up; tap one to put your team's chip there. Each turn starts with drawing a card
+// (the deck button). Five in a row is a line; when every card is played, the team with more lines wins.
 (function () {
   "use strict";
   const A = window.Aura, C = A.cards;
@@ -141,6 +142,11 @@
   function actions(st) {
     const G = st.game, box = $("moves"); box.innerHTML = "";
     const myTurn = G && G.turn === st.you && G.phase === "play";
+    if (myTurn && G.must_draw) {
+      const b = el("button", "swap draw", `اسحب ورقه 🂠 ( الباقي ${G.deck} )`);
+      b.onclick = () => { A.haptic("medium"); A.sfx("card"); A.send({ t: "draw" }); };
+      box.append(b);
+    }
     if (myTurn && sel && G.can_swap && (G.dead || []).includes(sel)) {
       const b = el("button", "swap", "بدّل الورقه الميته ♻️");
       b.onclick = () => { A.haptic("medium"); A.send({ t: "dead", card: sel }); sel = null; };
@@ -163,6 +169,7 @@
       const who = st.seats[G.turn];
       return who ? `دور ${who.name}` : "";
     }
+    if (G.must_draw) return "دورك • اسحب ورقه اول";
     if (G.stuck) return "ما عندك ولا حركه";
     if (!sel) return "دورك • اختار ورقه";
     if (TWO_EYED.includes(sel) || ONE_EYED.includes(sel)) return (G.targets[sel] || []).length ? "اختار مربع" : "ما تقدر تلعبها الحين";
@@ -183,7 +190,7 @@
     hand(st);
     actions(st);
     $("contract").textContent = hint(st);
-    $("target").textContent = G ? `خطين للفوز • الورق الباقي ${G.deck}` : "خطين للفوز";
+    $("target").textContent = G ? `اكثر خطوط يفوز • الورق الباقي ${G.deck}` : "تخلص لين يخلص الورق • اكثر خطوط يفوز";
     const turnKey = G ? `${G.turn}.${G.counts.join("")}.${G.deck}` : "";
     if (myTurn && turnKey !== lastTurnKey) { A.sfx("turn"); A.haptic("light"); }
     lastTurnKey = turnKey;
@@ -191,17 +198,17 @@
       if (lastLines >= 0 && G.lines.length > lastLines) {
         const t = G.line_teams[G.line_teams.length - 1];
         A.sfx(t === A.myTeam() ? "made" : "failed");
-        A.toast(`خط ${t === A.myTeam() ? "لكم" : `لـ${TEAM_NAME[t]}`}! ( ${G.scores[t]} من ${G.need} )`, 1800);
+        A.toast(`خط ${t === A.myTeam() ? "لكم" : `لـ${TEAM_NAME[t]}`}! ( صار عندهم ${G.scores[t]} )`, 1800);
       }
       lastLines = G.lines.length;
       const key = JSON.stringify(G.last);
       if (G.last && key !== lastMove) {
         if (lastMove) {
           const kind = G.last.kind;
-          A.sfx(kind === "remove" ? "remove" : kind === "place" ? "place" : "pass");
+          A.sfx(kind === "remove" ? "remove" : kind === "place" ? "place" : kind === "draw" ? "card" : "pass");
           const who = st.seats[G.last.seat];
           if (who && G.last.seat !== st.you) {
-            const what = kind === "remove" ? "شال قطعه" : kind === "dead" ? "بدّل ورقه ميته" : kind === "pass" ? "مرر" : "حط قطعته";
+            const what = kind === "remove" ? "شال قطعه" : kind === "dead" ? "بدّل ورقه ميته" : kind === "pass" ? "مرر" : kind === "draw" ? "سحب ورقه" : "حط قطعته";
             A.toast(`${who.name} ${what}`, 1300);
           }
         }

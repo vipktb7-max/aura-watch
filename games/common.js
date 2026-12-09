@@ -504,14 +504,14 @@
       overSound = key;
     } else if (G && G.phase === "over") {
       $("over").hidden = false;
-      const mine = myTeam() === G.winner;
-      $("over-text").textContent = myTeam() < 0 ? `فاز ${teamName(G.winner)}` : (mine ? "فزتوا! 🎉" : "خسرتوا هالمره");
+      const mine = myTeam() === G.winner, draw = G.winner == null;
+      $("over-text").textContent = draw ? "تعادل 🤝" : myTeam() < 0 ? `فاز ${teamName(G.winner)}` : (mine ? "فزتوا! 🎉" : "خسرتوا هالمره");
       $("over-score").textContent = `${teamName(0)} ${G.scores[0]} - ${G.scores[1]} ${teamName(1)}`;
       const q = st.series || [0, 0];
       $("over-series").textContent = `القيم بهالغرفه ↤︎ ${teamName(0)} ${q[0]} - ${q[1]} ${teamName(1)}`;
       $("again").hidden = st.you == null || st.closed;
       const key = `${st.room}.${q.join("-")}`;
-      if (A.ready && key !== overSound) sfx(myTeam() < 0 || mine ? "win" : "lose");
+      if (A.ready && key !== overSound) sfx(draw ? "pass" : myTeam() < 0 || mine ? "win" : "lose");
       overSound = key;
     } else if (st.closed) {
       $("over").hidden = false; $("over-text").textContent = st.ended ? "انهيتوا الجلسه" : "انتهت اللعبه";
